@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict');
+module.exports=async({db,native,person})=>{
+ const other=await db.user.create({data:{email:crypto.randomUUID()+'@example.test',name:'Notificacao isolada',context:'CITIZEN',passwordHash:await require('argon2').hash(crypto.randomUUID())}});
+ const when=new Date('2026-01-01T12:00:00Z');
+ const mine=[];for(let i=0;i<3;i++)mine.push(await db.notification.create({data:{userId:person.id,type:'TEST',title:'Aviso sintetico '+i,body:'Sem validade municipal',createdAt:when}}));
+ const foreign=await db.notification.create({data:{userId:other.id,type:'TEST',title:'Aviso de outra conta',body:'Isolado'}});
+ const expected=mine.map(n=>n.id).sort().reverse();
+ const page1=await native.request('/notifications?limit=2&page=1'),page2=await native.request('/notifications?limit=2&page=2');
+ assert.deepEqual([...page1,...page2].map(n=>n.id),expected);
+ assert.ok(page1.every(n=>n.readAt===null));
+ const read=()=>native.request('/notifications/'+mine[0].id+'/read',{method:'PATCH'});
+ await Promise.all([read(),read()]);const first=await db.notification.findUniqueOrThrow({where:{id:mine[0].id}});assert.ok(first.readAt);
+ await read();assert.equal((await db.notification.findUniqueOrThrow({where:{id:mine[0].id}})).readAt.getTime(),first.readAt.getTime());
+ await assert.rejects(()=>native.request('/notifications/'+foreign.id+'/read',{method:'PATCH'}),e=>e.status===404);
+ assert.equal((await db.notification.findUniqueOrThrow({where:{id:foreign.id}})).readAt,null);
+ const role=await db.role.findUniqueOrThrow({where:{code:'CITIZEN'}}),permission=await db.permission.findUniqueOrThrow({where:{code:'notifications.mark_read'}});
+ await db.rolePermission.deleteMany({where:{roleId:role.id,permissionId:permission.id}});
+ await assert.rejects(read,e=>e.status===403);
+ await db.rolePermission.create({data:{roleId:role.id,permissionId:permission.id,scope:'OWN'}});
+ console.log('Notificacoes mobile: paginacao estavel, isolamento, leitura concorrente/idempotente e permissao aprovados.');
+};

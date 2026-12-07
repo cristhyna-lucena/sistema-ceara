@@ -1,0 +1,9 @@
+const fs=require('node:fs');
+const schema=fs.readFileSync('apps/api/prisma/schema.prisma','utf8'),models=[...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)],names=new Set(models.map(m=>m[1]));
+let text='# Dicionário técnico dos dados\n\nGerado de `apps/api/prisma/schema.prisma`. Não contém dados ou segredos. As migrations definem também índices parciais, checks e triggers; consultar os arquivos SQL para essas proteções. Campos de relação não são colunas adicionais.\n\n';
+for(const [,name,body] of models){const table=body.match(/@@map\("([^"]+)"\)/)?.[1]||name;text+='## '+table+' ('+name+')\n\n| Campo | Coluna SQL ou relação | Tipo Prisma | Observação |\n|---|---|---|---|\n';
+ for(const line of body.split('\n')){const match=line.trim().match(/^(\w+)\s+([\w\[\]?]+)(.*)$/);if(!match)continue;const [,field,type,attributes]=match,relation=names.has(type.replace(/[\[\]?]/g,'')),column=relation?'Relação':attributes.match(/@map\("([^"]+)"\)/)?.[1]||field,notes=[type.endsWith('?')?'Opcional':type.endsWith('[]')?'Lista':'Obrigatório',relation?'Consultar @relation no schema':'',/encrypted/i.test(field)?'Conteúdo cifrado; requer chave original':'',/hash|jti/i.test(field)?'Hash/referência; não é credencial em texto':''].filter(Boolean).join('; ');text+='| '+field+' | '+column+' | '+type+' | '+notes+' |\n';}
+ text+='\n';
+}
+text+='## Recuperação e portabilidade\n\nO pacote de código não contém dados. A transferência dos dados requer banco, objetos privados e chaves originais protegidos e coerentes no mesmo ponto de recuperação. O ensaio sintético de `npm run test:restore` confere esquema, proteções, metadados, objeto cifrado, integridade, chave original e negação de acesso anônimo. Não constitui backup do banco real nem mede RPO/RTO de produção.\n';
+fs.writeFileSync('docs/DICIONARIO-DADOS.md',text);console.log('Dicionario gerado: '+models.length+' modelos; sem dados ou credenciais.');

@@ -1,0 +1,81 @@
+const assert=require('node:assert/strict');
+const {randomUUID,randomBytes}=require('node:crypto');
+const {spawnSync}=require('node:child_process');
+const {Client}=require('pg');
+const argon2=require('argon2');
+require('dotenv').config({quiet:true});
+const original=process.env.DATABASE_URL,url=new URL(original);
+assert.ok(['localhost','127.0.0.1'].includes(url.hostname));
+const name='ciptea_test_assisted_'+randomBytes(6).toString('hex');url.pathname='/'+name;
+process.env.DATABASE_URL=url.toString();process.env.NODE_ENV='test';process.env.WEB_ORIGIN='http://localhost:3300';
+delete process.env.CLAMD_HOST;delete process.env.CARD_VERIFICATION_ORIGIN;
+process.env.S3_ENDPOINT='';
+const {createApp}=require('../apps/api/dist/src/main');
+const {Database}=require('../apps/api/dist/src/database');
+const {encrypt,decrypt,lookup}=require('../apps/api/dist/src/crypto');
+const {hotp,newTotpSecret}=require('../apps/api/dist/src/totp');
+async function main(){
+ const admin=new Client({connectionString:original});await admin.connect();let created=false,app;
+ try{
+  await admin.query('CREATE DATABASE "'+name+'"');created=true;
+  const migration=spawnSync(process.execPath,['node_modules/prisma/build/index.js','migrate','deploy','--config','apps/api/prisma.config.ts'],{env:process.env,encoding:'utf8',windowsHide:true});assert.equal(migration.status,0,migration.stderr);
+  app=await createApp();await app.listen(0,'127.0.0.1');const db=app.get(Database),root=await app.getUrl()+'/api/v1';
+
+  const role=await db.role.create({data:{code:'SUPERADMIN',name:'Suporte sintetico',protected:true}});
+  for(const code of ['impersonation.start','impersonation.end','impersonation.history','settings.view','settings.edit']){const [resource,action]=code.split('.');const p=await db.permission.create({data:{code,resource,action,description:code}});await db.rolePermission.create({data:{roleId:role.id,permissionId:p.id,scope:'MUNICIPAL'}});}
+  const password=randomBytes(24).toString('hex');
+  const actor=await db.user.create({data:{name:'Suporte sintetico',email:randomUUID()+'@example.test',context:'INTERNAL',passwordHash:await argon2.hash(password),roles:{create:{roleId:role.id}}}});
+  const target=await db.user.create({data:{name:'Cidadao sintetico',email:randomUUID()+'@example.test',context:'CITIZEN',emailVerifiedAt:new Date(),passwordHash:await argon2.hash(randomUUID())}});
+  const citizenRole=await db.role.create({data:{code:'CITIZEN',name:'Cidadao sintetico'}});
+  const listPermission=await db.permission.create({data:{code:'applications.list',resource:'applications',action:'list',description:'Consulta propria sintetica'}});
+  await db.rolePermission.create({data:{roleId:citizenRole.id,permissionId:listPermission.id,scope:'OWN'}});
+  await db.userRole.create({data:{userId:target.id,roleId:citizenRole.id}});
+  async function draft(requesterId){const id=randomUUID();const beneficiary=await db.beneficiary.create({data:{id,createdBy:requesterId,fullNameEncrypted:encrypt('Beneficiario sintetico',`beneficiary:${id}:name`),birthDateEncrypted:encrypt('2000-01-01',`beneficiary:${id}:birth`)}});return db.application.create({data:{beneficiaryId:beneficiary.id,requesterId,formSnapshotEncrypted:encrypt('CONTEUDO SENSIVEL SINTETICO','test')}});}
+  const ownDraft=await draft(target.id),otherDraft=await draft(actor.id);
+  const login=await fetch(root+'/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:actor.email,password})});assert.equal(login.status,200);
+  const parent=login.headers.get('set-cookie').split(';')[0],csrf=(await login.json()).csrfToken;
+  const request=(path,method='GET',body,cookie=parent,csrfValue=csrf)=>fetch(root+path,{method,headers:{cookie,'content-type':'application/json','x-csrf-token':csrfValue,origin:process.env.WEB_ORIGIN},body:body===undefined?undefined:JSON.stringify(body)});
+  const start=()=>request('/superadmin/impersonations','POST',{email:target.email,reason:'Atendimento sintetico sem dados reais',ticket:'SYNTHETIC'});
+  assert.equal((await start()).status,403,'MFA required');
+  let response=await request('/auth/mfa/enroll','POST',{password});assert.equal(response.status,201);const secret=new URL((await response.json()).provisionUri).searchParams.get('secret');
+  assert.equal((await request('/auth/step-up','POST',{password,code:hotp(secret,Math.floor(Date.now()/30000))})).status,201);
+  assert.equal((await start()).status,403,'Missing policy');
+  const policy={approved:true,reference:'Autorizacao sintetica descartavel',retentionDays:30,operatorIds:[actor.id],targetIds:[target.id]};
+  assert.equal((await request('/admin/assisted-policy','POST',policy)).status,201);
+  const concurrent=await Promise.all([start(),start()]);assert.deepEqual(concurrent.map(r=>r.status).sort(),[201,403]);
+  response=concurrent.find(r=>r.status===201);assert.match(response.headers.get('set-cookie'),/HttpOnly/);assert.match(response.headers.get('set-cookie'),/SameSite=Strict/);
+  const cookie=parent+'; '+response.headers.get('set-cookie').split(';')[0],session=await response.json();
+  assert.equal((await request('/superadmin/impersonations/current','GET',undefined,cookie)).status,200);
+  assert.equal((await request('/superadmin/impersonations/current','GET',undefined,cookie+'a')).status,401,'Tampered signature');
+  const view=await(await request('/superadmin/impersonations/current','GET',undefined,cookie)).json();assert.equal(view.readOnly,true);assert.ok(!JSON.stringify(view).includes(target.email));assert.equal(view.user.name,'C***');
+  assert.deepEqual(view.applications.map(a=>a.id),[ownDraft.id]);assert.ok(!JSON.stringify(view).includes(otherDraft.id));assert.ok(!JSON.stringify(view).includes('formSnapshotEncrypted'));
+  await db.rolePermission.deleteMany({where:{roleId:citizenRole.id}});
+  assert.deepEqual((await(await request('/superadmin/impersonations/current','GET',undefined,cookie)).json()).applications,[],'Target permissions revalidated without operator grants');
+  for(const [method,path] of [['POST','/auth/step-up'],['GET','/files/'+randomUUID()+'/download'],['POST','/applications'],['GET','/beneficiaries'],['POST','/superadmin/impersonations']])assert.equal((await request(path,method,method==='POST'?{}:undefined,cookie)).status,403);
+  assert.equal((await request('/superadmin/impersonations/'+session.id+'/end','POST',{},cookie,'wrong')).status,403,'CSRF');
+  assert.equal(await db.notification.count({where:{userId:target.id,type:'ASSISTED_ACCESS'}}),1);
+  const stored=await db.impersonationSession.findUniqueOrThrow({where:{id:session.id}});assert.ok(!stored.reason.includes('Atendimento'));assert.equal(decrypt(stored.reason,`assisted:${session.id}:reason`),'Atendimento sintetico sem dados reais');
+  const audit=await db.auditEvent.findFirstOrThrow({where:{impersonationId:session.id,action:'impersonation.view'}});assert.equal(audit.actorId,actor.id);assert.equal(audit.effectiveUserId,target.id);
+  assert.ok(await db.auditEvent.count({where:{impersonationId:session.id,result:'DENIED'}}));
+  await db.user.update({where:{id:target.id},data:{lockedUntil:new Date(Date.now()+60000)}});
+  assert.equal((await request('/superadmin/impersonations/current','GET',undefined,cookie)).status,403);
+  await db.user.update({where:{id:target.id},data:{lockedUntil:null}});
+  assert.equal((await request('/superadmin/impersonations/'+session.id+'/end','POST',{},cookie)).status,201);
+  assert.equal((await request('/superadmin/impersonations/current','GET',undefined,cookie)).status,401,'Ended credential rejected');
+  response=await start();assert.equal(response.status,201);const second=await response.json(),cookie2=parent+'; '+response.headers.get('set-cookie').split(';')[0];
+  await db.impersonationSession.update({where:{id:second.id},data:{startedAt:new Date(Date.now()-16*60000),expiresAt:new Date(Date.now()-60000)}});
+  const expired=await request('/superadmin/impersonations/current','GET',undefined,cookie2);
+  assert.equal(expired.status,401,'Server expiration');assert.match(expired.headers.get('set-cookie'),/ciptea_assisted=;/,'Expired access clears its cookie');
+  response=await start();assert.equal(response.status,201);const third=await response.json(),cookie3=parent+'; '+response.headers.get('set-cookie').split(';')[0];
+  assert.equal((await request('/admin/assisted-policy','POST',policy)).status,201);
+  assert.equal((await request('/superadmin/impersonations/current','GET',undefined,cookie3)).status,401,'Policy change ends existing access');
+  response=await start();assert.equal(response.status,201);const fourth=await response.json(),cookie4=parent+'; '+response.headers.get('set-cookie').split(';')[0];
+  assert.equal((await request('/auth/logout','POST',{},cookie4)).status,200);
+  assert.ok((await db.impersonationSession.findUniqueOrThrow({where:{id:fourth.id}})).endedAt);
+  assert.equal((await request('/superadmin/impersonations/current','GET',undefined,cookie4)).status,401);
+  assert.equal((await request('/superadmin/impersonations/clear','POST',{},cookie4,'wrong')).status,403,'Clearing retains CSRF after parent revocation');
+  assert.equal((await request('/superadmin/impersonations/clear','POST',{},cookie4)).status,201,'Can exit after parent revocation');
+  console.log('Suporte: MFA, politica, concorrencia, mascaramento, isolamento, CSRF, auditoria, notificacao, bloqueio, expiracao e logout aprovados.');
+ }finally{if(app)await app.close();if(created)await admin.query('DROP DATABASE "'+name+'" WITH (FORCE)');await admin.end();}
+}
+main().catch(error=>{console.error('Acesso assistido falhou:',error.message);process.exitCode=1;});

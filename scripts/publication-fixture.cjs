@@ -1,0 +1,34 @@
+const assert=require('node:assert/strict'),{randomUUID,randomBytes}=require('node:crypto'),argon2=require('argon2');
+module.exports=async({db,root})=>{
+ const codes=['legal.view','legal.publish','card_templates.list','card_templates.create','card_templates.publish'],role=await db.role.create({data:{code:'PUBLICATION_TEST',name:'Publicacao sintetica'}});
+ for(const code of codes){const permission=await db.permission.findUniqueOrThrow({where:{code}});await db.rolePermission.create({data:{roleId:role.id,permissionId:permission.id,scope:'MUNICIPAL'}});}
+ const password=randomBytes(24).toString('hex'),user=await db.user.create({data:{email:randomUUID()+'@example.test',name:'Publicador sintetico',context:'INTERNAL',emailVerifiedAt:new Date(),passwordHash:await argon2.hash(password),roles:{create:{roleId:role.id}}}});
+ const login=await fetch(root+'/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:user.email,password})}),cookie=login.headers.get('set-cookie').split(';')[0],csrf=(await login.json()).csrfToken;
+ const call=(path,body,method=body?'POST':'GET')=>fetch(root+path,{method,headers:{cookie,origin:process.env.WEB_ORIGIN,'x-csrf-token':csrf,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+ assert.equal((await call('/admin/legal')).status,403);assert.equal((await call('/admin/card-templates')).status,403);
+ await db.authSession.updateMany({where:{userId:user.id},data:{mfaVerifiedAt:new Date(),stepUpAt:new Date()}});
+ const legal={kind:'TERMS',content:'Texto exclusivamente sintetico para teste de publicacao.',baseVersion:0};
+ assert.equal((await call('/admin/legal',{...legal,content:' '.repeat(30)})).status,422);
+ const concurrent=await Promise.all([call('/admin/legal',legal),call('/admin/legal',legal)]);assert.deepEqual(concurrent.map(r=>r.status).sort(),[201,409]);
+ let history=await (await call('/admin/legal?kind=TERMS')).json();assert.equal(history.length,1);assert.equal(history[0].version,1);const first=history[0];
+ assert.equal((await call('/admin/legal',{...legal,baseVersion:1})).status,409);
+ await db.legalAcceptance.create({data:{userId:user.id,legalVersionId:first.id}});
+ assert.equal((await call('/admin/legal',{...legal,baseVersion:1,content:legal.content+' Segunda versao sintetica.'})).status,201);
+ assert.equal((await call('/admin/legal',{kind:'PRIVACY',content:'Privacidade sintetica exclusivamente para o ensaio.',baseVersion:0})).status,201);
+ assert.equal((await db.legalAcceptance.findFirstOrThrow({where:{userId:user.id}})).legalVersionId,first.id);
+ assert.equal((await db.legalVersion.findUniqueOrThrow({where:{id:first.id}})).content,legal.content);
+ const current=await (await fetch(root+'/legal/current')).json();assert.equal(current.find(v=>v.kind==='TERMS').version,2);assert.equal(current.find(v=>v.kind==='PRIVACY').version,1);
+ const layout={format:'CIPTEA_V1',width:1012,height:638,printWidthMm:85.6,title:'AMOSTRA',issuer:'TESTE SINTETICO',background:'#ffffff',foreground:'#123456',photo:{x:30,y:130,width:180,height:230},qr:{x:760,y:380,width:220,height:220},fields:[{field:'fullName',label:'Nome',x:250,y:160,width:700,fontSize:30}],publicFields:[]};
+ assert.equal((await call('/admin/card-templates',{layout:{...layout,qr:{x:30,y:130,width:220,height:220}}})).status,422);
+ assert.equal((await call('/admin/card-templates',{layout,assetFileId:randomUUID()})).status,422);
+ const r=await call('/admin/card-templates',{layout});assert.equal(r.status,201);const model=await r.json();assert.equal(model.active,false);
+ assert.equal((await call('/admin/card-templates/'+randomUUID()+'/publish',{})).status,404);
+ const published=await Promise.all([call('/admin/card-templates/'+model.id+'/publish',{}),call('/admin/card-templates/'+model.id+'/publish',{})]);assert.deepEqual(published.map(r=>r.status).sort(),[201,409]);
+ assert.equal(await db.setting.count({where:{key:'issuance.policy'}}),0,'publishing does not approve issuance');
+ if(process.env.PUBLICATION_BROWSER==='1')await require('./publication-browser-fixture.cjs')({db,root,cookie,csrf,reviewerId:user.id});
+ const permission=await db.permission.findUniqueOrThrow({where:{code:'legal.publish'}});await db.rolePermission.deleteMany({where:{roleId:role.id,permissionId:permission.id}});
+ assert.equal((await call('/admin/legal',{...legal,baseVersion:2,content:legal.content+' Sem permissao.'})).status,403);
+ await db.rolePermission.updateMany({where:{roleId:role.id},data:{scope:'ASSIGNED'}});
+ assert.equal((await call('/admin/legal')).status,403);assert.equal((await call('/admin/card-templates')).status,403);assert.equal((await call('/admin/card-templates',{layout})).status,403);
+ console.log('Publicacao: MFA, escopos, versoes concorrentes, historico/aceites, modelo invalido, publicacao unica e ausencia de homologacao automatica aprovados.');
+};

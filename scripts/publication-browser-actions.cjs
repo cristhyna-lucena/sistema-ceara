@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict');
+module.exports=async({page,origin,db})=>{
+ await page.goto(origin+'/admin/configuracoes/modelos',{waitUntil:'networkidle',timeout:90000});
+ await page.getByRole('heading',{name:'Modelos das carteiras',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Preparar novo modelo',exact:true}).click();
+ await page.getByLabel('Órgão emissor',{exact:true}).fill('TESTE VISUAL');await page.getByLabel('Título da carteira',{exact:true}).fill('MODELO SINTETICO');
+ await page.getByRole('img',{name:'Prévia do posicionamento de foto, campos e QR'}).waitFor();
+ await page.getByRole('button',{name:'Criar versão sem publicar',exact:true}).click();await page.getByText('Nova versão criada, ainda sem publicação.',{exact:true}).waitFor();
+ assert.equal((await db.cardTemplate.findFirstOrThrow({where:{version:2}})).active,false);
+ await page.getByLabel('Conferi o modelo e tenho autorização para publicá-lo',{exact:true}).check();await page.getByRole('button',{name:'Publicar modelo',exact:true}).click();
+ await page.getByText('Modelo publicado. A seleção na regra de emissão é feita separadamente.',{exact:true}).waitFor();assert.equal((await db.cardTemplate.findFirstOrThrow({where:{version:2}})).active,true);
+ await page.screenshot({path:'output/web/modelos-carteiras-desktop.png',fullPage:true});
+ await require('./accessibility-check.cjs')(page,'modelos-carteiras');await page.goto(origin+'/admin/configuracoes/textos',{waitUntil:'networkidle',timeout:90000});await page.getByRole('heading',{name:'Textos legais',exact:true}).waitFor();await page.getByRole('button',{name:'Preparar nova versão',exact:true}).click();
+ const text='Texto sintetico de ensaio visual.\nSegunda linha preservada.\n<script>window.__legalScriptRan=true</script>';
+ await page.getByLabel('Texto aprovado',{exact:true}).fill(text);await page.getByRole('button',{name:'Revisar texto antes de publicar',exact:true}).click();
+ assert.equal(await page.getByRole('button',{name:'Publicar nova versão',exact:true}).isDisabled(),true);
+ await page.getByLabel('Conferi o texto completo e tenho autorização para publicá-lo imediatamente',{exact:true}).check();await page.getByRole('button',{name:'Publicar nova versão',exact:true}).click();await page.getByText('Nova versão publicada. Os registros anteriores foram preservados.',{exact:true}).waitFor();
+ assert.equal((await db.legalVersion.findFirstOrThrow({where:{kind:'TERMS'},orderBy:{version:'desc'}})).content,text);
+ await page.getByRole('button',{name:'Ler versão 3',exact:true}).click();await page.getByText(text,{exact:true}).waitFor();await page.screenshot({path:'output/web/textos-legais-desktop.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:'output/web/textos-legais-mobile.png',fullPage:true});
+ await require('./accessibility-check.cjs')(page,'textos-legais');await page.goto(origin+'/termos',{waitUntil:'networkidle',timeout:90000});await page.getByText(text,{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.__legalScriptRan),undefined);
+};

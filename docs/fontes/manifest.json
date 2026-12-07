@@ -1,0 +1,62 @@
+[
+  {
+    "label": "edital",
+    "filename": "02_EDITAL - PE 019-2026 - SEDUC - CARTERINHA DIGITAL.pdf",
+    "pages": 20,
+    "characters": 79630,
+    "sha256": "015c6ab9d94903ac178e138ef2f51f4e4916c27437cfac046eb89a53955e7499",
+    "page_characters": [
+      4378,
+      6329,
+      6208,
+      5224,
+      5268,
+      5636,
+      5483,
+      4836,
+      2699,
+      60,
+      142,
+      1349,
+      1528,
+      3863,
+      5038,
+      5560,
+      5657,
+      5155,
+      4601,
+      616
+    ]
+  },
+  {
+    "label": "tr",
+    "filename": "03_TERMO DE REFERENCIA.pdf",
+    "pages": 6,
+    "characters": 17478,
+    "sha256": "48023858e9c17b3de6ec059d0eb909a2a0891b6ca6ad818d633422695bd8e521",
+    "page_characters": [
+      3271,
+      3699,
+      4577,
+      4002,
+      1473,
+      456
+    ]
+  },
+  {
+    "label": "etp",
+    "filename": "04_ETP_SISTEMA_CARTEIRINHA_DIGITAL_TEA_IBIAPINA.pdf",
+    "pages": 7,
+    "characters": 23971,
+    "sha256": "9606f7b25ea2cdeb68ad4a574606f34ddb3bf6f71ba2f717a48d09203dbda52b",
+    "page_characters": [
+      3531,
+      3817,
+      3401,
+      3670,
+      3845,
+      3463,
+      2244
+    ]
+  }
+]

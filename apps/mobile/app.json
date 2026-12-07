@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "CIPTEA Ibiapina",
+    "slug": "ciptea-ibiapina",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/ciptea-icon-opaque.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#17684f",
+        "foregroundImage": "./assets/ciptea-adaptive.png",
+        "monochromeImage": "./assets/ciptea-adaptive.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/ciptea-icon-opaque.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-splash-screen"
+    ]
+  }
+}

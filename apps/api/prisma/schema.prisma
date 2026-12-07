@@ -1,0 +1,702 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Scope {
+  OWN
+  ASSIGNED
+  MUNICIPAL
+}
+
+enum AccountContext {
+  INTERNAL
+  CITIZEN
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  NEEDS_COMPLEMENT
+  APPROVED
+  REJECTED
+  ISSUED
+}
+
+enum CardStatus {
+  PREPARING
+  GENERATING
+  ACTIVE
+  REVOKED
+  REPLACED
+}
+
+enum LinkStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  REVOKED
+}
+
+enum BadgeStatus {
+  REQUESTED
+  IN_PRODUCTION
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum ScanStatus {
+  QUARANTINED
+  CLEAN
+  INFECTED
+  ERROR
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum LinkKind {
+  SELF
+  RESPONSIBLE
+}
+
+enum TokenKind {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+  INVITE
+  MFA_RECOVERY
+}
+
+enum ComplementStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+
+enum ReviewStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum LegalKind {
+  TERMS
+  PRIVACY
+}
+
+enum Platform {
+  ANDROID
+  IOS
+}
+
+enum JobKind {
+  ISSUE_CARD
+  NOTIFICATION
+  SCAN_FILE
+  SEND_EMAIL
+}
+
+model User {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  name                 String
+  email                String                 @unique
+  passwordHash         String                 @map("password_hash")
+  context              AccountContext
+  active               Boolean                @default(true)
+  authzVersion         Int                    @default(1) @map("authz_version")
+  failedAttempts       Int                    @default(0) @map("failed_attempts")
+  lockedUntil          DateTime?              @map("locked_until") @db.Timestamptz(3)
+  emailVerifiedAt      DateTime?              @map("email_verified_at") @db.Timestamptz(3)
+  phoneEncrypted       String?                @map("phone_encrypted")
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  roles                UserRole[]             @relation("member")
+  roleGrants           UserRole[]             @relation("grantor")
+  createdRoles         Role[]
+  permissionGrants     RolePermission[]
+  sessions             AuthSession[]
+  mfa                  MfaCredential[]
+  tokens               AuthToken[]
+  actingSessions       ImpersonationSession[] @relation("actor")
+  targetSessions       ImpersonationSession[] @relation("target")
+  links                BeneficiaryLink[]      @relation("linked")
+  verifiedLinks        BeneficiaryLink[]      @relation("verifier")
+  uploads              File[]
+  applications         Application[]          @relation("requester")
+  assignedApplications Application[]          @relation("assignee")
+  applicationEvents    ApplicationEvent[]
+  complements          ComplementRequest[]
+  acceptances          LegalAcceptance[]
+  requestedBadges      Badge[]                @relation("badgeRequester")
+  deliveredBadges      Badge[]                @relation("badgeDeliverer")
+  devices              DeviceToken[]
+  notifications        Notification[]
+  auditActions         AuditEvent[]           @relation("auditActor")
+  auditEffective       AuditEvent[]           @relation("auditEffective")
+  settings             Setting[]
+  createdBeneficiaries Beneficiary[]
+  commandReceipts      CommandReceipt[]
+
+  @@map("users")
+}
+
+model AuthSession {
+  id             String                 @id @default(uuid()) @db.Uuid
+  userId         String                 @map("user_id") @db.Uuid
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  tokenHash      String                 @unique @map("token_hash")
+  csrfHash       String                 @map("csrf_hash")
+  refreshHash    String?                @unique @map("refresh_hash")
+  audience       String                 @default("WEB")
+  accessExpiresAt DateTime?             @map("access_expires_at") @db.Timestamptz(3)
+  refreshTokens  MobileRefreshToken[]
+  authzVersion   Int                    @map("authz_version")
+  expiresAt      DateTime               @map("expires_at") @db.Timestamptz(3)
+  revokedAt      DateTime?              @map("revoked_at") @db.Timestamptz(3)
+  stepUpAt       DateTime?              @map("step_up_at") @db.Timestamptz(3)
+  mfaVerifiedAt  DateTime?              @map("mfa_verified_at") @db.Timestamptz(3)
+  lastSeenAt     DateTime               @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  ip             String?
+  userAgent      String?                @map("user_agent")
+  impersonations ImpersonationSession[]
+  devices        DeviceToken[]
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+model MobileRefreshToken {
+  id        String      @id @default(uuid()) @db.Uuid
+  sessionId String      @map("session_id") @db.Uuid
+  session   AuthSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  tokenHash String      @unique @map("token_hash")
+  usedAt    DateTime?   @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([sessionId])
+  @@map("mobile_refresh_tokens")
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
+  name        String
+  description String?
+  active      Boolean          @default(true)
+  protected   Boolean          @default(false)
+  createdBy   String?          @map("created_by") @db.Uuid
+  creator     User?            @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  users       UserRole[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
+  resource    String
+  action      String
+  description String
+  sensitive   Boolean          @default(false)
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  roleId    String    @map("role_id") @db.Uuid
+  user      User      @relation("member", fields: [userId], references: [id], onDelete: Restrict)
+  role      Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  grantedBy String?   @map("granted_by") @db.Uuid
+  grantor   User?     @relation("grantor", fields: [grantedBy], references: [id], onDelete: Restrict)
+  grantedAt DateTime  @default(now()) @map("granted_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  id           String     @id @default(uuid()) @db.Uuid
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  scope        Scope
+  grantedBy    String?    @map("granted_by") @db.Uuid
+  grantor      User?      @relation(fields: [grantedBy], references: [id], onDelete: Restrict)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@unique([roleId, permissionId, scope])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model MfaCredential {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  secretEncrypted  String    @map("secret_encrypted")
+  lastAcceptedStep Int       @default(-1) @map("last_accepted_step")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  enabledAt        DateTime? @map("enabled_at") @db.Timestamptz(3)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("mfa_credentials")
+}
+
+model ImpersonationSession {
+  id              String       @id @default(uuid()) @db.Uuid
+  actorId         String       @map("actor_id") @db.Uuid
+  targetId        String       @map("target_id") @db.Uuid
+  parentSessionId String       @map("parent_session_id") @db.Uuid
+  actor           User         @relation("actor", fields: [actorId], references: [id], onDelete: Restrict)
+  target          User         @relation("target", fields: [targetId], references: [id], onDelete: Restrict)
+  parent          AuthSession  @relation(fields: [parentSessionId], references: [id], onDelete: Restrict)
+  reason          String
+  ticketRef       String?      @map("ticket_ref")
+  tokenJtiHash    String       @unique @map("token_jti_hash")
+  startedAt       DateTime     @default(now()) @map("started_at") @db.Timestamptz(3)
+  expiresAt       DateTime     @map("expires_at") @db.Timestamptz(3)
+  endedAt         DateTime?    @map("ended_at") @db.Timestamptz(3)
+  endReason       String?      @map("end_reason")
+  events          AuditEvent[]
+
+  @@index([targetId])
+  @@index([parentSessionId])
+  @@map("impersonation_sessions")
+}
+
+model AuthToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  kind      TokenKind
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("auth_tokens")
+}
+
+model Beneficiary {
+  id                  String            @id @default(uuid()) @db.Uuid
+  createdBy           String?           @map("created_by") @db.Uuid
+  creator             User?             @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  version             Int               @default(1)
+  fullNameEncrypted   String            @map("full_name_encrypted")
+  socialNameEncrypted String?           @map("social_name_encrypted")
+  birthDateEncrypted  String            @map("birth_date_encrypted")
+  cpfHash             String?           @unique @map("cpf_hash")
+  cpfEncrypted        String?           @map("cpf_encrypted")
+  addressEncrypted    String?           @map("address_encrypted")
+  contactEncrypted    String?           @map("contact_encrypted")
+  archivedAt          DateTime?         @map("archived_at") @db.Timestamptz(3)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  links               BeneficiaryLink[]
+  applications        Application[]
+  cards               Card[]
+
+  @@map("beneficiaries")
+  @@index([createdBy])
+}
+
+model BeneficiaryLink {
+  id             String      @id @default(uuid()) @db.Uuid
+  beneficiaryId  String      @map("beneficiary_id") @db.Uuid
+  userId         String      @map("user_id") @db.Uuid
+  beneficiary    Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  user           User        @relation("linked", fields: [userId], references: [id], onDelete: Restrict)
+  kind           LinkKind
+  status         LinkStatus  @default(PENDING)
+  evidenceFileId String?     @map("evidence_file_id") @db.Uuid
+  evidence       File?       @relation(fields: [evidenceFileId], references: [id], onDelete: Restrict)
+  verifiedBy     String?     @map("verified_by") @db.Uuid
+  verifiedAt     DateTime?   @map("verified_at") @db.Timestamptz(3)
+  decisionReasonEncrypted String? @map("decision_reason_encrypted")
+  verifier       User?       @relation("verifier", fields: [verifiedBy], references: [id], onDelete: Restrict)
+  revokedAt      DateTime?   @map("revoked_at") @db.Timestamptz(3)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([beneficiaryId, userId])
+  @@index([userId])
+  @@map("beneficiary_links")
+}
+
+model File {
+  id                    String                @id @default(uuid()) @db.Uuid
+  uploadedBy            String                @map("uploaded_by") @db.Uuid
+  uploader              User                  @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+  storageKey            String                @unique @map("storage_key")
+  originalNameEncrypted String                @map("original_name_encrypted")
+  mime                  String
+  sizeBytes             BigInt                @map("size_bytes")
+  sha256                String
+  scanStatus            ScanStatus            @default(QUARANTINED) @map("scan_status")
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  documents             ApplicationDocument[]
+  evidenceLinks         BeneficiaryLink[]
+  templateAssets        CardTemplate[]
+  pdfCards              Card[]                @relation("pdf")
+  imageCards            Card[]                @relation("image")
+  receipts              Badge[]
+
+  @@index([uploadedBy])
+  @@map("files")
+}
+
+model DocumentType {
+  id           String                @id @default(uuid()) @db.Uuid
+  code         String                @unique
+  label        String
+  required     Boolean               @default(false)
+  active       Boolean               @default(true)
+  allowedMimes String[]              @map("allowed_mimes")
+  maxBytes     BigInt                @map("max_bytes")
+  documents    ApplicationDocument[]
+
+  @@map("document_types")
+}
+
+model Application {
+  id                    String                @id @default(uuid()) @db.Uuid
+  beneficiaryId         String                @map("beneficiary_id") @db.Uuid
+  requesterId           String                @map("requester_id") @db.Uuid
+  assignedTo            String?               @map("assigned_to") @db.Uuid
+  beneficiary           Beneficiary           @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  requester             User                  @relation("requester", fields: [requesterId], references: [id], onDelete: Restrict)
+  assignee              User?                 @relation("assignee", fields: [assignedTo], references: [id], onDelete: Restrict)
+  protocol              String?               @unique
+  status                ApplicationStatus     @default(DRAFT)
+  version               Int                   @default(1)
+  submissionNumber      Int                   @default(0) @map("submission_number")
+  submittedAt           DateTime?             @map("submitted_at") @db.Timestamptz(3)
+  formSnapshotEncrypted String?               @map("form_snapshot_encrypted")
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  versions              ApplicationVersion[]
+  documents             ApplicationDocument[]
+  events                ApplicationEvent[]
+  complements           ComplementRequest[]
+  card                  Card?
+  notifications         Notification[]
+  sourceCardId          String? @map("source_card_id") @db.Uuid
+  requestKind           String @default("FIRST") @map("request_kind")
+  sourceCard            Card? @relation("lifecycleRequests",fields:[sourceCardId],references:[id],onDelete:Restrict)
+
+  @@index([status, submittedAt])
+  @@index([beneficiaryId])
+  @@index([requesterId])
+  @@index([assignedTo])
+  @@map("applications")
+}
+
+model ApplicationVersion {
+  id                String      @id @default(uuid()) @db.Uuid
+  applicationId     String      @map("application_id") @db.Uuid
+  application       Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  version           Int
+  snapshotEncrypted String      @map("snapshot_encrypted")
+  submittedAt       DateTime    @default(now()) @map("submitted_at") @db.Timestamptz(3)
+
+  @@unique([applicationId, version])
+  @@map("application_versions")
+}
+
+model ApplicationDocument {
+  id             String       @id @default(uuid()) @db.Uuid
+  applicationId  String       @map("application_id") @db.Uuid
+  documentTypeId String       @map("document_type_id") @db.Uuid
+  fileId         String       @map("file_id") @db.Uuid
+  application    Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  documentType   DocumentType @relation(fields: [documentTypeId], references: [id], onDelete: Restrict)
+  file           File         @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  version        Int
+  reviewStatus   ReviewStatus @default(PENDING) @map("review_status")
+  noteEncrypted  String?      @map("note_encrypted")
+
+  @@unique([applicationId, documentTypeId, version])
+  @@index([documentTypeId])
+  @@index([fileId])
+  @@map("application_documents")
+}
+
+model ApplicationEvent {
+  id              String             @id @default(uuid()) @db.Uuid
+  applicationId   String             @map("application_id") @db.Uuid
+  actorId         String             @map("actor_id") @db.Uuid
+  application     Application        @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  actor           User               @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action          String
+  fromStatus      ApplicationStatus? @map("from_status")
+  toStatus        ApplicationStatus? @map("to_status")
+  reasonEncrypted String?            @map("reason_encrypted")
+  occurredAt      DateTime           @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  @@index([applicationId, occurredAt])
+  @@index([actorId])
+  @@map("application_events")
+}
+
+model ComplementRequest {
+  id                    String           @id @default(uuid()) @db.Uuid
+  applicationId         String           @map("application_id") @db.Uuid
+  reviewerId            String           @map("reviewer_id") @db.Uuid
+  application           Application      @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  reviewer              User             @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  instructionsEncrypted String           @map("instructions_encrypted")
+  items                 Json
+  status                ComplementStatus @default(OPEN)
+  responseEncrypted     String?          @map("response_encrypted")
+  respondedAt           DateTime?        @map("responded_at") @db.Timestamptz(3)
+
+  @@index([applicationId])
+  @@index([reviewerId])
+  @@map("complement_requests")
+}
+
+model LegalVersion {
+  id          String            @id @default(uuid()) @db.Uuid
+  kind        LegalKind
+  version     Int
+  content     String
+  sha256      String
+  publishedAt DateTime          @map("published_at") @db.Timestamptz(3)
+  acceptances LegalAcceptance[]
+
+  @@unique([kind, version])
+  @@map("legal_versions")
+}
+
+model LegalAcceptance {
+  id             String       @id @default(uuid()) @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  legalVersionId String       @map("legal_version_id") @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  legalVersion   LegalVersion @relation(fields: [legalVersionId], references: [id], onDelete: Restrict)
+  acceptedAt     DateTime     @default(now()) @map("accepted_at") @db.Timestamptz(3)
+
+  @@unique([userId, legalVersionId])
+  @@index([legalVersionId])
+  @@map("legal_acceptances")
+}
+
+model CardTemplate {
+  id          String  @id @default(uuid()) @db.Uuid
+  version     Int     @unique
+  layout      Json
+  active      Boolean @default(false)
+  assetFileId String? @map("asset_file_id") @db.Uuid
+  asset       File?   @relation(fields: [assetFileId], references: [id], onDelete: Restrict)
+  cards       Card[]
+
+  @@map("card_templates")
+}
+
+model Card {
+  id                         String       @id @default(uuid()) @db.Uuid
+  beneficiaryId              String       @map("beneficiary_id") @db.Uuid
+  applicationId              String       @unique @map("application_id") @db.Uuid
+  templateId                 String       @map("template_id") @db.Uuid
+  beneficiary                Beneficiary  @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  application                Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  template                   CardTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  number                     String
+  lifecycleRequests          Application[] @relation("lifecycleRequests")
+  version                    Int
+  status                     CardStatus   @default(PREPARING)
+  issuedAt                   DateTime?    @map("issued_at") @db.Timestamptz(3)
+  validUntil                 DateTime?    @map("valid_until") @db.Date
+  snapshotEncrypted          String       @map("snapshot_encrypted")
+  pdfFileId                  String?      @map("pdf_file_id") @db.Uuid
+  imageFileId                String?      @map("image_file_id") @db.Uuid
+  pdf                        File?        @relation("pdf", fields: [pdfFileId], references: [id], onDelete: Restrict)
+  image                      File?        @relation("image", fields: [imageFileId], references: [id], onDelete: Restrict)
+  verificationTokenHash      String       @unique @map("verification_token_hash")
+  verificationTokenEncrypted String       @map("verification_token_encrypted")
+  previousCardId             String?      @map("previous_card_id") @db.Uuid
+  previous                   Card?        @relation("versions", fields: [previousCardId], references: [id], onDelete: Restrict)
+  successors                 Card[]       @relation("versions")
+  badges                     Badge[]
+
+  @@unique([number, version])
+  @@index([beneficiaryId])
+  @@index([templateId])
+  @@map("cards")
+}
+
+model Badge {
+  id                 String      @id @default(uuid()) @db.Uuid
+  cardId             String      @map("card_id") @db.Uuid
+  card               Card        @relation(fields: [cardId], references: [id], onDelete: Restrict)
+  status             BadgeStatus @default(REQUESTED)
+  requestedBy        String      @map("requested_by") @db.Uuid
+  requester          User        @relation("badgeRequester", fields: [requestedBy], references: [id], onDelete: Restrict)
+  requestedAt        DateTime    @default(now()) @map("requested_at") @db.Timestamptz(3)
+  deliveredBy        String?     @map("delivered_by") @db.Uuid
+  deliverer          User?       @relation("badgeDeliverer", fields: [deliveredBy], references: [id], onDelete: Restrict)
+  deliveredAt        DateTime?   @map("delivered_at") @db.Timestamptz(3)
+  receiptFileId      String?     @map("receipt_file_id") @db.Uuid
+  receipt            File?       @relation(fields: [receiptFileId], references: [id], onDelete: Restrict)
+  cancellationReason String?     @map("cancellation_reason")
+
+  @@index([cardId])
+  @@index([requestedBy])
+  @@index([deliveredBy])
+  @@map("badges")
+}
+
+model DeviceToken {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  user           User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  platform       Platform
+  tokenEncrypted String    @map("token_encrypted")
+  tokenHash      String    @unique @map("token_hash")
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  sessionId      String?   @map("session_id") @db.Uuid
+  session        AuthSession? @relation(fields:[sessionId],references:[id],onDelete:Restrict)
+  projectId      String?   @map("project_id") @db.Uuid
+  registeredAt   DateTime  @default(now()) @map("registered_at") @db.Timestamptz(3)
+  deliveries     PushDelivery[]
+
+  @@index([userId])
+  @@map("device_tokens")
+}
+
+model PushDelivery {
+  id             String @id @default(uuid()) @db.Uuid
+  notificationId String @map("notification_id") @db.Uuid
+  notification   Notification @relation(fields:[notificationId],references:[id],onDelete:Restrict)
+  deviceId       String @map("device_id") @db.Uuid
+  device         DeviceToken @relation(fields:[deviceId],references:[id],onDelete:Restrict)
+  sessionId      String @map("session_id") @db.Uuid
+  status         String @default("PENDING")
+  attempts       Int @default(0)
+  receiptChecks  Int @default(0) @map("receipt_checks")
+  ticketId       String? @map("ticket_id")
+  nextRunAt      DateTime @default(now()) @map("next_run_at") @db.Timestamptz(3)
+  leaseUntil     DateTime? @map("lease_until") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([notificationId,deviceId])
+  @@index([status,nextRunAt])
+  @@map("push_deliveries")
+}
+
+model Notification {
+  id            String       @id @default(uuid()) @db.Uuid
+  userId        String       @map("user_id") @db.Uuid
+  user          User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  type          String
+  title         String
+  body          String
+  applicationId String?      @map("application_id") @db.Uuid
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  readAt        DateTime?    @map("read_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  deliveries    PushDelivery[]
+
+  @@index([userId, createdAt])
+  @@index([applicationId])
+  @@map("notifications")
+}
+
+model Job {
+  id         String    @id @default(uuid()) @db.Uuid
+  kind       JobKind
+  dedupeKey  String    @unique @map("dedupe_key")
+  payload    Json
+  status     JobStatus @default(PENDING)
+  attempts   Int       @default(0)
+  nextRunAt  DateTime  @default(now()) @map("next_run_at") @db.Timestamptz(3)
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(3)
+  lastError  String?   @map("last_error")
+
+  @@index([status, nextRunAt])
+  @@map("jobs")
+}
+
+model AuditEvent {
+  id              String                @id @default(uuid()) @db.Uuid
+  actorId         String?               @map("actor_id") @db.Uuid
+  effectiveUserId String?               @map("effective_user_id") @db.Uuid
+  impersonationId String?               @map("impersonation_id") @db.Uuid
+  actor           User?                 @relation("auditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  effective       User?                 @relation("auditEffective", fields: [effectiveUserId], references: [id], onDelete: Restrict)
+  impersonation   ImpersonationSession? @relation(fields: [impersonationId], references: [id], onDelete: Restrict)
+  action          String
+  entityType      String?               @map("entity_type")
+  entityId        String?               @map("entity_id") @db.Uuid
+  result          String
+  correlationId   String                @map("correlation_id")
+  occurredAt      DateTime              @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  metadata        Json?
+
+  @@index([actorId, occurredAt])
+  @@index([effectiveUserId, occurredAt])
+  @@index([entityType, entityId, occurredAt])
+  @@map("audit_events")
+}
+
+model Setting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updater   User?    @relation(fields: [updatedBy], references: [id], onDelete: Restrict)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("settings")
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int      @default(1)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("rate_limits")
+}
+
+model CommandReceipt {
+  id         String @id @default(uuid()) @db.Uuid
+  userId     String @map("user_id") @db.Uuid
+  user       User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  action     String
+  entityId   String @map("entity_id") @db.Uuid
+  key        String
+  bodyHash   String @map("body_hash")
+  result     Json
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([userId, action, entityId, key])
+  @@map("command_receipts")
+}
+
+model OutboundEmail {
+  id               String @id @default(uuid()) @db.Uuid
+  recipientEncrypted String @map("recipient_encrypted")
+  bodyEncrypted    String @map("body_encrypted")
+  subject          String
+  sentAt           DateTime? @map("sent_at") @db.Timestamptz(3)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@map("outbound_emails")
+}

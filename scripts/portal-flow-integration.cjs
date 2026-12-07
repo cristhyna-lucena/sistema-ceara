@@ -1,0 +1,12 @@
+// Complete portal journey in a disposable database/bucket. No demo account or policy changes.
+const assert=require('node:assert/strict'),{randomBytes}=require('node:crypto'),{spawnSync}=require('node:child_process'),{Client}=require('pg');
+const {S3Client,ListObjectsV2Command,DeleteObjectsCommand,DeleteBucketCommand}=require('@aws-sdk/client-s3');
+require('dotenv').config({quiet:true});const original=process.env.DATABASE_URL,url=new URL(original);assert.ok(['localhost','127.0.0.1'].includes(url.hostname));
+const name='ciptea_test_portalflow_'+randomBytes(6).toString('hex'),bucket=name.replaceAll('_','-');url.pathname='/'+name;
+Object.assign(process.env,{DATABASE_URL:url.toString(),NODE_ENV:'test',WEB_ORIGIN:'http://127.0.0.1:3360',S3_BUCKET:bucket,CLAMD_HOST:'',CARD_VERIFICATION_ORIGIN:'',BOOTSTRAP_EMAIL:'',BOOTSTRAP_PASSWORD:''});
+const {createApp}=require('../apps/api/dist/src/main'),{Database}=require('../apps/api/dist/src/database');
+async function main(){const admin=new Client({connectionString:original});await admin.connect();let app,created=false;const s3=new S3Client({endpoint:process.env.S3_ENDPOINT,region:process.env.S3_REGION,forcePathStyle:true,credentials:{accessKeyId:process.env.S3_ACCESS_KEY,secretAccessKey:process.env.S3_SECRET_KEY},requestChecksumCalculation:'WHEN_REQUIRED',responseChecksumValidation:'WHEN_REQUIRED'});
+ try{await admin.query('CREATE DATABASE "'+name+'"');created=true;for(const args of [['node_modules/prisma/build/index.js','migrate','deploy','--config','apps/api/prisma.config.ts'],['apps/api/dist/prisma/seed.js']]){const r=spawnSync(process.execPath,args,{env:process.env,encoding:'utf8',windowsHide:true});assert.equal(r.status,0,r.stderr||r.stdout);}
+ app=await createApp();await app.listen(0,'127.0.0.1');await require('./portal-flow-fixture.cjs')({app,db:app.get(Database),root:await app.getUrl()+'/api/v1'});
+ }finally{if(app)await app.close();try{const objects=await s3.send(new ListObjectsV2Command({Bucket:bucket}));if(objects.Contents?.length)await s3.send(new DeleteObjectsCommand({Bucket:bucket,Delete:{Objects:objects.Contents.map(o=>({Key:o.Key}))}}));await s3.send(new DeleteBucketCommand({Bucket:bucket}));}catch(e){if(e?.$metadata?.httpStatusCode!==404)console.error('Conferir limpeza do bucket sintetico de jornada.');}if(created)await admin.query('DROP DATABASE "'+name+'" WITH (FORCE)');await admin.end();s3.destroy();}}
+main().catch(e=>{console.error('Jornada do portal falhou:',e.message);process.exitCode=1;});

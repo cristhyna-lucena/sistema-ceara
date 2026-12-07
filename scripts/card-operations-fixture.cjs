@@ -1,0 +1,51 @@
+const assert=require('node:assert/strict'),{randomUUID,randomBytes}=require('node:crypto'),argon2=require('argon2');
+module.exports=async({db,root})=>{
+ const {encrypt}=require('../apps/api/dist/src/crypto'),{hash}=require('../apps/api/dist/src/security');
+ const role=await db.role.create({data:{code:'CARDOPS_TEST',name:'Operacao sintetica'}}),codes=['cards.list','cards.view','cards.retry','cards.revoke','cards.download_pdf','cards.download_image'];
+ for(const code of codes){const permission=await db.permission.findUniqueOrThrow({where:{code}});await db.rolePermission.create({data:{roleId:role.id,permissionId:permission.id,scope:'MUNICIPAL'}});}
+ const password=randomBytes(24).toString('hex'),user=await db.user.create({data:{email:randomUUID()+'@example.test',name:'Operador sintetico',context:'INTERNAL',emailVerifiedAt:new Date(),passwordHash:await argon2.hash(password),roles:{create:{roleId:role.id}}}}),citizenRole=await db.role.findUniqueOrThrow({where:{code:'CITIZEN'}}),owner=await db.user.create({data:{email:randomUUID()+'@example.test',name:'Titular sintetico privado',context:'CITIZEN',emailVerifiedAt:new Date(),passwordHash:await argon2.hash(password),roles:{create:{roleId:citizenRole.id}}}});
+ const login=await fetch(root+'/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:user.email,password})}),cookie=login.headers.get('set-cookie').split(';')[0],csrf=(await login.json()).csrfToken;
+ const call=(path,body,method=body?'POST':'GET')=>fetch(root+path,{method,headers:{cookie,origin:process.env.WEB_ORIGIN,'x-csrf-token':csrf,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+ const beneficiaryId=randomUUID();await db.beneficiary.create({data:{id:beneficiaryId,createdBy:owner.id,fullNameEncrypted:encrypt('Nome que nao deve aparecer na fila',`beneficiary:${beneficiaryId}:name`),birthDateEncrypted:encrypt('2010-01-01',`beneficiary:${beneficiaryId}:birth`),links:{create:{userId:owner.id,kind:'SELF',status:'VERIFIED',verifiedAt:new Date()}}}});
+ const layout={format:'CIPTEA_V1',width:1012,height:638,printWidthMm:85.6,title:'AMOSTRA',issuer:'TESTE SINTETICO',background:'#ffffff',foreground:'#123456',photo:{x:30,y:130,width:180,height:230},qr:{x:760,y:380,width:220,height:220},fields:[{field:'fullName',label:'Nome',x:250,y:160,width:700,fontSize:30}],publicFields:[]},template=await db.cardTemplate.create({data:{version:1,active:true,layout}});
+ async function card(number,status,assigned){const beneficiaryId=randomUUID();await db.beneficiary.create({data:{id:beneficiaryId,createdBy:owner.id,fullNameEncrypted:encrypt('Nome que nao deve aparecer na fila',`beneficiary:${beneficiaryId}:name`),birthDateEncrypted:encrypt('2010-01-01',`beneficiary:${beneficiaryId}:birth`),links:{create:{userId:owner.id,kind:'SELF',status:'VERIFIED',verifiedAt:new Date()}}}});const application=await db.application.create({data:{beneficiaryId,requesterId:owner.id,assignedTo:assigned?user.id:null,status:status==='ACTIVE'?'ISSUED':'APPROVED',protocol:number}}),id=randomUUID(),raw=randomBytes(32).toString('base64url');await db.card.create({data:{id,beneficiaryId,applicationId:application.id,templateId:template.id,number,version:1,status,validUntil:new Date('2099-01-01'),verificationTokenHash:hash(raw),verificationTokenEncrypted:encrypt(raw,`card:${id}:verification`),snapshotEncrypted:encrypt(JSON.stringify({fullName:'Dados privados nao expostos',template:{layout}}),`card:${id}:snapshot`)}});return{id,raw,applicationId:application.id};}
+ const failed=await card('OPS-SYNTH-FAILED','PREPARING',true),active=await card('OPS-SYNTH-ACTIVE','ACTIVE',true),outside=await card('OPS-SYNTH-OTHER','PREPARING',false);
+ const job=await db.job.create({data:{kind:'ISSUE_CARD',dedupeKey:'issue:'+failed.id,status:'FAILED',attempts:5,payload:{cardId:failed.id,privateMarker:'NAO_EXIBIR_PAYLOAD'},lastError:'NAO_EXIBIR_ERRO_INTERNO'}});
+ assert.equal((await call('/admin/cards')).status,403);
+ await db.authSession.updateMany({where:{userId:user.id},data:{mfaVerifiedAt:new Date(),stepUpAt:new Date()}});
+ assert.equal((await call('/admin/cards/lifecycle-policy')).status,403,'the settings route must not be captured as a card identifier');
+ const list=await (await call('/admin/cards')).json(),serialized=JSON.stringify(list);assert.equal(list.length,3);for(const secret of ['Nome que nao deve aparecer',owner.email,'NAO_EXIBIR',failed.raw,'snapshotEncrypted','dedupeKey'])assert.ok(!serialized.includes(secret));
+ assert.equal((await call('/admin/cards?status=INVALID')).status,400);
+ assert.equal((await (await call('/admin/cards?number=OPS-SYNTH-FAILED')).json()).length,1);
+ assert.equal((await call('/admin/cards/'+failed.id+'/operations')).status,400);
+ assert.equal((await call('/admin/cards/'+failed.id+'/operations?purpose='+encodeURIComponent(' '.repeat(12)))).status,422);
+ const purpose='Acompanhamento sintetico autorizado',path='/admin/cards/'+failed.id+'/operations?purpose='+encodeURIComponent(purpose),r=await call(path);assert.equal(r.status,200);const detail=await r.json();assert.equal(detail.actions.retry,true);assert.equal(detail.processingEnabled,false);assert.ok(!JSON.stringify(detail).includes('NAO_EXIBIR'));
+ const reason='Justificativa privada do ensaio de operacao';
+ assert.equal((await call('/cards/'+failed.id+'/retry',{reason:' '.repeat(15)})).status,422);
+ assert.equal((await call('/cards/'+active.id+'/revoke',{reason,expectedStatus:'PREPARING'})).status,409);
+ const retried=await Promise.all([call('/cards/'+failed.id+'/retry',{reason,expectedStatus:'PREPARING'}),call('/cards/'+failed.id+'/retry',{reason,expectedStatus:'PREPARING'})]);assert.deepEqual(retried.map(r=>r.status).sort(),[201,409]);assert.equal((await db.job.findUniqueOrThrow({where:{id:job.id}})).attempts,0);
+ assert.equal((await call('/cards/'+failed.id+'/retry',{reason})).status,409);
+ const revoked=await Promise.all([call('/cards/'+active.id+'/revoke',{reason,expectedStatus:'ACTIVE'}),call('/cards/'+active.id+'/revoke',{reason,expectedStatus:'ACTIVE'})]);assert.deepEqual(revoked.map(r=>r.status).sort(),[201,409]);
+ assert.equal(await db.notification.count({where:{applicationId:active.applicationId,type:'CARD_REVOKED'}}),1);
+ assert.deepEqual(await (await fetch(root+'/verification',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:active.raw})})).json(),{status:'REVOKED'});
+ assert.equal((await call('/cards/'+active.id+'/pdf?purpose='+encodeURIComponent(purpose))).status,404);
+ assert.equal((await call('/cards/'+failed.id+'/revoke',{reason:' '.repeat(15)})).status,422);
+ const generating=await card('OPS-SYNTH-CANCEL','GENERATING',false),running=await db.job.create({data:{kind:'ISSUE_CARD',dedupeKey:'issue:'+generating.id,status:'RUNNING',attempts:1,leaseUntil:new Date(Date.now()+300000),payload:{cardId:generating.id,leaseToken:randomUUID()}}});
+ assert.equal((await call('/cards/'+generating.id+'/revoke',{reason,expectedStatus:'GENERATING'})).status,201);
+ const stopped=await db.job.findUniqueOrThrow({where:{id:running.id}});assert.equal(stopped.status,'FAILED');assert.equal(stopped.leaseUntil,null);assert.equal(stopped.lastError,'CARD_REVOKED');
+ assert.equal((await call('/cards/'+generating.id+'/retry',{reason})).status,404,'revoked card cannot be rescheduled');
+ await db.rolePermission.updateMany({where:{roleId:role.id},data:{scope:'ASSIGNED'}});
+ assert.equal((await (await call('/admin/cards')).json()).length,2);
+ assert.equal((await call('/admin/cards/'+outside.id+'/operations?purpose='+encodeURIComponent(purpose))).status,404);
+ assert.equal((await call('/cards/'+outside.id+'/revoke',{reason})).status,404);
+ assert.equal((await call('/cards/'+outside.id+'/retry',{reason})).status,404);
+ const readPermission=await db.permission.findUniqueOrThrow({where:{code:'cards.view'}});await db.rolePermission.updateMany({where:{roleId:role.id,permissionId:readPermission.id},data:{scope:'MUNICIPAL'}});
+ const outsideDetail=await (await call('/admin/cards/'+outside.id+'/operations?purpose='+encodeURIComponent(purpose))).json();assert.equal(outsideDetail.actions.revoke,false,'view scope does not grant action scope');
+ await db.rolePermission.updateMany({where:{roleId:role.id},data:{scope:'MUNICIPAL'}});
+ if(process.env.CARD_OPERATIONS_BROWSER==='1'){await db.job.update({where:{id:job.id},data:{status:'FAILED',attempts:5}});await db.card.update({where:{id:active.id},data:{status:'ACTIVE'}});await require('./card-operations-browser-fixture.cjs')({db,root,cookie,csrf,reviewerId:user.id,failed,active});}
+ const permission=await db.permission.findUniqueOrThrow({where:{code:'cards.revoke'}});await db.rolePermission.deleteMany({where:{roleId:role.id,permissionId:permission.id}});
+ assert.equal((await call('/cards/'+outside.id+'/revoke',{reason})).status,403);
+ const citizen=await fetch(root+'/auth/mobile/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:owner.email,password})}),credentials=await citizen.json();assert.equal((await fetch(root+'/admin/cards',{headers:{authorization:'Bearer '+credentials.accessToken}})).status,403);
+ assert.ok(!JSON.stringify(await db.auditEvent.findMany()).includes(reason));
+ console.log('Carteiras: minimizacao, finalidade, MFA, escopos separados, retry concorrente, revogacao unica, QR, notificacao e justificativa cifrada aprovados.');
+};

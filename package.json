@@ -1,0 +1,80 @@
+{
+  "name": "ciptea-ibiapina",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "packages/contracts",
+    "packages/api-client",
+    "apps/web",
+    "apps/mobile"
+  ],
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "build": "npm run build -w @ciptea/api",
+    "test": "npm run test -w @ciptea/api",
+    "dev:api": "npm run dev -w @ciptea/api",
+    "db:generate": "npm run db:generate -w @ciptea/api",
+    "db:migrate": "npm run db:migrate -w @ciptea/api",
+    "db:seed": "npm run db:seed -w @ciptea/api",
+    "infra:up": "docker compose --env-file .env -f infra/compose.yml up -d",
+    "infra:down": "docker compose --env-file .env -f infra/compose.yml down",
+    "test:integration": "node scripts/integration.cjs",
+    "dev:web": "npm run dev -w @ciptea/web",
+    "build:web": "npm run build -w @ciptea/web",
+    "test:browser": "node scripts/browser-smoke.cjs",
+    "storage:init": "node scripts/setup-local-storage.cjs",
+    "test:antivirus": "node scripts/antivirus-integration.cjs",
+    "test:cards": "node scripts/cards-integration.cjs",
+    "antivirus:up": "docker compose --env-file .env -f infra/compose.yml -f infra/storage.compose.yml -f infra/antivirus.compose.yml up -d --wait",
+    "test:restore": "node scripts/backup-restore-test.cjs",
+    "package:transfer": "node scripts/package-transfer.cjs",
+    "test:assisted": "npm run build && node scripts/assisted-integration.cjs",
+    "test:mfa-recovery": "node scripts/mfa-recovery-integration.cjs",
+    "test:reports": "npm run build && node scripts/reports-integration.cjs",
+    "test:family-mobile": "npm run build && node scripts/family-mobile-integration.cjs",
+    "test:link-review": "npm run build && node scripts/link-review-integration.cjs",
+    "dev:mobile": "npm run start -w @ciptea/mobile --",
+    "dev:mobile:go": "npm run start -w @ciptea/mobile -- --go",
+    "typecheck:mobile": "npm run typecheck -w @ciptea/mobile",
+    "lint:mobile": "npm run lint -w @ciptea/mobile",
+    "test:mobile": "node --test apps/mobile/test/*.test.cjs",
+    "check:mobile-release": "node scripts/mobile-release-check.cjs",
+    "dev:mobile-api": "node scripts/mobile-demo-gateway.cjs",
+    "test:mobile-applications": "npm run build && node scripts/mobile-applications-integration.cjs",
+    "test:issuance-settings": "npm run build && node scripts/issuance-settings-integration.cjs",
+    "test:publication": "npm run build && node scripts/publication-integration.cjs",
+    "test:card-operations": "npm run build && node scripts/card-operations-integration.cjs",
+    "test:delivery": "npm run build && node scripts/delivery-tests.cjs",
+    "test:users": "npm run build && node scripts/users-integration.cjs",
+    "test:portal-flow": "npm run build && node scripts/portal-flow-integration.cjs",
+    "prepare:native-links": "node scripts/prepare-native-links.cjs"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.5"
+    },
+    "effect": "3.22.5",
+    "exceljs": {
+      "uuid": "11.1.1",
+      "unzipper": "0.12.5",
+      "archiver-utils": {
+        "glob": "14.0.6"
+      }
+    },
+    "uuid": "11.1.1",
+    "@expo/fingerprint": {
+      "minimatch": "11.0.10"
+    }
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@expo/fingerprint": "0.22.0",
+    "@playwright/test": "1.65.1",
+    "effect": "3.22.5",
+    "exceljs": "4.4.0",
+    "jsqr": "1.4.0",
+    "prisma": "7.10.1"
+  }
+}

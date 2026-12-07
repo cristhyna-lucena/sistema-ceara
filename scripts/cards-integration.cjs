@@ -1,0 +1,124 @@
+const assert = require('node:assert/strict');
+const { randomUUID, randomBytes, createHash } = require('node:crypto');
+const { spawnSync } = require('node:child_process');
+const { mkdir, writeFile } = require('node:fs/promises');
+require('dotenv').config({ quiet: true });
+const { Client } = require('pg');
+const sharp = require('sharp');
+const argon2 = require('argon2');
+const mainUrl = process.env.DATABASE_URL, url = new URL(mainUrl);
+assert.ok(['localhost','127.0.0.1'].includes(url.hostname));
+const name = 'ciptea_test_cards_' + randomBytes(6).toString('hex'); url.pathname = '/' + name;
+process.env.DATABASE_URL = url.toString(); process.env.NODE_ENV = 'test'; process.env.WEB_ORIGIN = 'http://localhost:3000';
+delete process.env.CARD_VERIFICATION_ORIGIN; delete process.env.CLAMD_HOST;
+process.env.S3_BUCKET = name.replaceAll('_','-');
+const { createApp } = require('../apps/api/dist/src/main');
+const { Database } = require('../apps/api/dist/src/database');
+const { PrivateStorage } = require('../apps/api/dist/src/storage');
+const { CardIssueWorker } = require('../apps/api/dist/src/cards');
+const { encrypt } = require('../apps/api/dist/src/crypto');
+const { scanBytes } = require('../apps/api/dist/src/antivirus');
+const { S3Client, ListObjectsV2Command, DeleteObjectsCommand, DeleteBucketCommand } = require('@aws-sdk/client-s3');
+const hash = value => createHash('sha256').update(value).digest('hex');
+async function main() {
+ const admin = new Client({ connectionString: mainUrl }); await admin.connect(); let created = false, app;
+ const s3 = new S3Client({ endpoint: process.env.S3_ENDPOINT, region: process.env.S3_REGION, forcePathStyle: true, credentials: { accessKeyId: process.env.S3_ACCESS_KEY, secretAccessKey: process.env.S3_SECRET_KEY }, requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' });
+ try {
+  await admin.query('CREATE DATABASE "' + name + '"'); created = true;
+  const migration = spawnSync(process.execPath, ['node_modules/prisma/build/index.js','migrate','deploy','--config','apps/api/prisma.config.ts'], { env: process.env, encoding:'utf8' }); assert.equal(migration.status,0,migration.stderr);
+  app = await createApp(); await app.listen(0,'127.0.0.1');
+  const db = app.get(Database), storage = app.get(PrivateStorage), worker = app.get(CardIssueWorker), root = await app.getUrl() + '/api/v1';
+  const password = randomBytes(24).toString('hex');
+  const role = await db.role.create({ data:{ code:'CARD_TEST',name:'Teste isolado de carteira' } });
+  for(const code of ['cards.share','cards.list','cards.view','cards.download_pdf','cards.download_image','files.download','files.view_sensitive']) {
+   const [resource, action] = code.split('.'); const p = await db.permission.create({ data:{ code,resource,action,description:code } });
+   await db.rolePermission.create({ data:{ roleId:role.id,permissionId:p.id,scope:'OWN' } });
+  }
+  async function person() {
+   const user = await db.user.create({ data:{ name:'Pessoa sintetica de ensaio',email:randomUUID()+'@example.test',context:'CITIZEN',emailVerifiedAt:new Date(),passwordHash:await argon2.hash(password) } });
+   await db.userRole.create({ data:{userId:user.id,roleId:role.id} });
+   const result=await fetch(root+'/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:user.email,password})});assert.equal(result.status,200);
+   return {email:user.email,id:user.id,cookie:result.headers.get('set-cookie').split(';')[0],csrf:(await result.json()).csrfToken};
+  }
+  const owner=await person(), outsider=await person();
+  const headers = who => ({ cookie:who.cookie, origin:process.env.WEB_ORIGIN,'content-type':'application/json','x-csrf-token':who.csrf });
+  const beneficiaryId=randomUUID();
+  await db.beneficiary.create({data:{id:beneficiaryId,createdBy:owner.id,fullNameEncrypted:encrypt('Pessoa sintetica',`beneficiary:${beneficiaryId}:name`),birthDateEncrypted:encrypt('2000-01-01',`beneficiary:${beneficiaryId}:birth`),links:{create:{userId:owner.id,kind:'SELF',status:'VERIFIED',verifiedAt:new Date()}}}});
+  const application=await db.application.create({data:{beneficiaryId,requesterId:owner.id,status:'APPROVED',protocol:'TESTE-SEM-VALIDADE-1'}});
+  const photoId=randomUUID(); const photo=await sharp({create:{width:200,height:260,channels:3,background:'#bbbbbb'}}).png().toBuffer();
+  process.env.CLAMD_HOST='127.0.0.1';process.env.CLAMD_PORT='33310';assert.equal(await scanBytes(photo),'CLEAN');
+  await storage.put('quarantine/'+photoId,photo,'file:'+photoId);
+  await db.file.create({data:{id:photoId,uploadedBy:owner.id,storageKey:'quarantine/'+photoId,originalNameEncrypted:encrypt('foto-teste.png',`file:${photoId}:name`),mime:'image/png',sizeBytes:BigInt(photo.length),sha256:hash(photo),scanStatus:'CLEAN'}});
+  const type=await db.documentType.create({data:{code:'PHOTO',label:'Foto sintetica',allowedMimes:['image/png'],maxBytes:1000000n}});
+  const layout={format:'CIPTEA_V1',width:1012,height:638,printWidthMm:85.6,title:'AMOSTRA SEM VALIDADE',issuer:'AMBIENTE SINTETICO DE TESTE',background:'#ffffff',foreground:'#123456',photo:{x:30,y:130,width:180,height:230},qr:{x:760,y:380,width:220,height:220},fields:[{field:'fullName',label:'Nome',x:250,y:160,width:700,fontSize:30},{field:'number',label:'Identificacao de teste',x:30,y:440,width:650,fontSize:22},{field:'validUntil',label:'Validade de teste',x:30,y:530,width:600,fontSize:22}],publicFields:[]};
+  const template=await db.cardTemplate.create({data:{version:1,active:true,layout}});
+  await db.setting.create({data:{key:'issuance.policy',value:{approved:true}}});
+  const id=randomUUID(),raw=randomBytes(32).toString('base64url');
+  await db.card.create({data:{id,beneficiaryId,applicationId:application.id,templateId:template.id,number:application.protocol,version:1,verificationTokenHash:hash(raw),verificationTokenEncrypted:encrypt(raw,`card:${id}:verification`),snapshotEncrypted:encrypt(JSON.stringify({fullName:'Pessoa Sintetica de Teste',birthDate:'2000-01-01',cpf:'00000000000',validityDays:100,photoDocumentTypeId:type.id,documents:[{documentTypeId:type.id,fileId:photoId}],template:{id:template.id,version:1,layout}}),`card:${id}:snapshot`)}});
+  const job=await db.job.create({data:{kind:'ISSUE_CARD',dedupeKey:'issue:'+id,payload:{cardId:id}}});
+  const verify=()=>fetch(root+'/verification',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:raw})});
+  assert.deepEqual(await (await verify()).json(),{status:'NOT_FOUND'});
+  assert.equal((await fetch(root+'/cards/'+id+'/pdf',{headers:headers(owner)})).status,404);
+  process.env.CARD_VERIFICATION_ORIGIN='http://localhost:3000';
+  await db.file.update({where:{id:photoId},data:{scanStatus:'QUARANTINED'}});
+  await worker.tick();
+  assert.equal((await db.card.findUniqueOrThrow({where:{id}})).status,'PREPARING');
+  assert.equal((await db.card.findUniqueOrThrow({where:{id}})).pdfFileId,null);
+  await db.card.update({where:{id},data:{status:'GENERATING'}});
+  await db.job.update({where:{id:job.id},data:{status:'RUNNING',attempts:5,leaseUntil:new Date(0)}});
+  await worker.tick();
+  assert.equal((await db.job.findUniqueOrThrow({where:{id:job.id}})).status,'FAILED');
+  assert.equal((await db.card.findUniqueOrThrow({where:{id}})).status,'PREPARING');
+  await db.file.update({where:{id:photoId},data:{scanStatus:'CLEAN'}});
+  await db.job.update({where:{id:job.id},data:{status:'PENDING',attempts:0,nextRunAt:new Date()}});
+  await Promise.all([worker.tick(),worker.tick()]);
+  const issued=await db.card.findUniqueOrThrow({where:{id}});
+  assert.equal(issued.status,'ACTIVE',JSON.stringify(await db.job.findUnique({where:{id:job.id}})));
+  assert.equal((await db.application.findUniqueOrThrow({where:{id:application.id}})).status,'ISSUED');
+  assert.deepEqual(await (await verify()).json(),{status:'VALID'});
+  assert.equal((await fetch(root+'/cards/'+id+'/pdf',{headers:headers(outsider)})).status,404);
+  assert.equal((await fetch(root+'/cards/'+id+'/pdf')).status,401);
+  assert.equal((await fetch(root+'/files/'+issued.pdfFileId+'/download',{headers:headers(owner)})).status,404);
+  const pdfResponse=await fetch(root+'/cards/'+id+'/pdf',{headers:headers(owner)}),pngResponse=await fetch(root+'/cards/'+id+'/image',{headers:headers(owner)});
+  assert.equal(pdfResponse.status,200);assert.equal(pngResponse.status,200);
+  const pdf=Buffer.from(await pdfResponse.arrayBuffer()),png=Buffer.from(await pngResponse.arrayBuffer());
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');const meta=await sharp(png).metadata();assert.equal(meta.width,1012);assert.equal(meta.height,638);
+  const {createSessionClient}=require('../apps/mobile/src/session/client');
+  let saved=null;const mobile=createSessionClient({baseUrl:root,store:{get:async()=>saved,set:async value=>{saved=value;},remove:async()=>{saved=null;}}});await mobile.login(owner.email,password);
+  const {validateArtifact}=require('../apps/mobile/src/features/cards/model');
+  assert.equal(hash(validateArtifact(await mobile.binary('/cards/'+id+'/share/pdf'),'pdf').bytes),hash(pdf));
+  assert.equal(hash(validateArtifact(await mobile.binary('/cards/'+id+'/share/image'),'image').bytes),hash(png));
+  assert.equal((await fetch(root+'/cards/'+id+'/share/pdf',{headers:headers(outsider)})).status,404);
+  const sharePermission=await db.permission.findUniqueOrThrow({where:{code:'cards.share'}});
+  await db.rolePermission.deleteMany({where:{roleId:role.id,permissionId:sharePermission.id}});
+  await assert.rejects(()=>mobile.binary('/cards/'+id+'/share/pdf'),e=>e.status===403);
+  await db.rolePermission.create({data:{roleId:role.id,permissionId:sharePermission.id,scope:'OWN'}});
+  const jsQR=require('jsqr'), pixels=await sharp(png).ensureAlpha().raw().toBuffer();
+  const decoded=jsQR(new Uint8ClampedArray(pixels),meta.width,meta.height);
+  assert.ok(decoded,'QR precisa ser legível na imagem emitida');
+  const verification=new URL(decoded.data);assert.equal(verification.pathname,'/verificar');assert.equal(verification.search,'');assert.equal(verification.hash,'#'+raw);
+  await mkdir('output/cards-test',{recursive:true});await writeFile('output/cards-test/carteira-sintetica.pdf',pdf);await writeFile('output/cards-test/carteira-sintetica.png',png);
+  await db.job.update({where:{id:job.id},data:{status:'PENDING',nextRunAt:new Date()}});await worker.tick();
+  assert.equal(await db.file.count({where:{id:{in:[issued.pdfFileId,issued.imageFileId]}}}),2);
+  assert.equal(await db.notification.count({where:{type:'CARD_ISSUED'}}),1);
+  const administration=await require('./admin-workflows-fixture.cjs')({db,root,cardId:id,receiptFileId:photoId});
+  await db.card.update({where:{id},data:{validUntil:new Date('2000-01-01')}});assert.deepEqual(await(await verify()).json(),{status:'EXPIRED'});await assert.rejects(()=>mobile.binary('/cards/'+id+'/share/pdf'),e=>e.status===404);
+  assert.equal((await administration.revoke('Revogacao sintetica de homologacao')).status,201);
+  assert.equal((await administration.revoke('Revogacao sintetica de homologacao')).status,409);
+  assert.deepEqual(await(await verify()).json(),{status:'REVOKED'});await assert.rejects(()=>mobile.binary('/cards/'+id+'/share/image'),e=>e.status===404);await mobile.logout();
+  assert.equal((await fetch(root+'/cards/'+id+'/pdf',{headers:headers(owner)})).status,404);
+  await db.beneficiaryLink.update({where:{beneficiaryId_userId:{beneficiaryId,userId:owner.id}},data:{status:'REVOKED'}});
+  assert.deepEqual(await(await fetch(root+'/cards',{headers:headers(owner)})).json(),[]);
+  await require('./card-lifecycle-fixture.cjs')({db,root,worker,owner,password,cardId:id,photoId});
+  console.log('Emissao real PDF/PNG, concorrencia, idempotencia, privacidade, autorizacao, expiracao e revogacao aprovadas em banco e bucket isolados.');
+ } finally {
+  try {
+   const objects=await s3.send(new ListObjectsV2Command({Bucket:process.env.S3_BUCKET}));
+   if(objects.Contents?.length)await s3.send(new DeleteObjectsCommand({Bucket:process.env.S3_BUCKET,Delete:{Objects:objects.Contents.map(o=>({Key:o.Key}))}}));
+   await s3.send(new DeleteBucketCommand({Bucket:process.env.S3_BUCKET}));
+  } catch(error) { if(error.name!=='NoSuchBucket') console.error('Limpeza do bucket de teste requer revisao:',error.name); }
+  s3.destroy();if(app)await app.close();
+  if(created)await admin.query('DROP DATABASE "'+name+'" WITH (FORCE)');await admin.end();
+ }
+}
+main().catch(error=>{console.error('Teste de emissao falhou:',error.message);process.exitCode=1;});

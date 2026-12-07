@@ -1,0 +1,17 @@
+name: ciptea-ibiapina
+services:
+  clamav:
+    image: clamav/clamav:1.5.5-debian13-slim@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf
+    ports: ["127.0.0.1:33310:3310"]
+    volumes: ["clamav_signatures:/var/lib/clamav"]
+    environment:
+      CLAMD_STARTUP_TIMEOUT: 300
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 15s
+      timeout: 5s
+      start_period: 180s
+      retries: 20
+    restart: unless-stopped
+volumes:
+  clamav_signatures:

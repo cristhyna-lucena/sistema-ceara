@@ -1,0 +1,7 @@
+{
+  "name": "@ciptea/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "types": "index.d.ts",
+  "description": "Contratos compartilhados de acesso; regras decisórias permanecem na API."
+}

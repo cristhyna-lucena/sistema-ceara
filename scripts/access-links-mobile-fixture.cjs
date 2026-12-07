@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict'),{randomUUID,randomBytes}=require('node:crypto'),argon2=require('argon2');
+module.exports=async({db,root})=>{
+ const {createSessionClient}=require('../apps/mobile/src/session/client'),{parseAccessLink}=require('../apps/mobile/src/features/access-links');
+ const {hash}=require('../apps/api/dist/src/security'),{decrypt}=require('../apps/api/dist/src/crypto');
+ const make=()=>createSessionClient({baseUrl:root,store:{get:async()=>null,set:async()=>{},remove:async()=>{}}}),client=make();
+ const role=await db.role.findUniqueOrThrow({where:{code:'CITIZEN'}}),password=randomUUID()+randomUUID();
+ const person=await db.user.create({data:{email:randomUUID()+'@example.test',name:'Conta sintetica de links',context:'CITIZEN',emailVerifiedAt:new Date(),passwordHash:await argon2.hash(password),roles:{create:{roleId:role.id}}}});
+ await client.login(person.email,password);
+ const unknown=await client.publicRequest('/auth/forgot-password',{email:randomUUID()+'@example.test'}),known=await client.publicRequest('/auth/forgot-password',{email:person.email});assert.deepEqual(unknown,known);
+ let resetToken;
+ const emails=await db.outboundEmail.findMany({where:{subject:'Recuperação de acesso'},orderBy:{createdAt:'desc'}});
+ for(const mail of emails){if(decrypt(mail.recipientEncrypted,`mail:${mail.id}:recipient`)!==person.email)continue;resetToken=decrypt(mail.bodyEncrypted,`mail:${mail.id}:body`).match(/#token=([A-Za-z0-9_-]{43})/)[1];break;}
+ assert.ok(resetToken);
+ const reset=parseAccessLink(process.env.WEB_ORIGIN+'/redefinir-senha#token='+resetToken,{webUrl:process.env.WEB_ORIGIN,development:true});assert.equal(reset.mode,'reset');
+ await client.publicRequest('/auth/reset-password',{token:reset.token,password:password+'new'});
+ await assert.rejects(()=>client.request('/me'),e=>e.status===401);
+ await assert.rejects(()=>client.publicRequest('/auth/reset-password',{token:reset.token,password:password+'new'}),e=>e.status===401);
+ await make().login(person.email,password+'new');
+ const pending=await db.user.create({data:{email:randomUUID()+'@example.test',name:'Convite sintetico mobile',context:'CITIZEN',passwordHash:await argon2.hash(password),roles:{create:{roleId:role.id}}}}),raw=randomBytes(32).toString('base64url');
+ await db.authToken.create({data:{userId:pending.id,kind:'INVITE',tokenHash:hash(raw),expiresAt:new Date(Date.now()+600000)}});
+ const legal=await client.publicRequest('/legal/current');
+ await assert.rejects(()=>client.publicRequest('/auth/accept-family-invite',{token:raw,password,legalVersionIds:[]}),e=>e.status===422);
+ await client.publicRequest('/auth/accept-family-invite',{token:raw,password,legalVersionIds:legal.map(v=>v.id)});
+ assert.ok((await db.user.findUniqueOrThrow({where:{id:pending.id}})).emailVerifiedAt);
+ await assert.rejects(()=>client.publicRequest('/auth/accept-family-invite',{token:raw,password,legalVersionIds:legal.map(v=>v.id)}),e=>e.status===403);
+ const verify=randomBytes(32).toString('base64url');await db.authToken.create({data:{userId:pending.id,kind:'VERIFY_EMAIL',tokenHash:hash(verify),expiresAt:new Date(Date.now()+600000)}});
+ await client.publicRequest('/auth/verify-email',{token:verify});await assert.rejects(()=>client.publicRequest('/auth/verify-email',{token:verify}),e=>e.status===401);
+ const expired=randomBytes(32).toString('base64url');await db.authToken.create({data:{userId:pending.id,kind:'RESET_PASSWORD',tokenHash:hash(expired),expiresAt:new Date(0)}});await assert.rejects(()=>client.publicRequest('/auth/reset-password',{token:expired,password}),e=>e.status===401);
+ const audit=JSON.stringify(await db.auditEvent.findMany());for(const secret of [resetToken,raw,verify,expired,password])assert.ok(!audit.includes(secret));
+ console.log('Links mobile: recuperacao neutra, redefinicao e revogacao, convite/termos, confirmacao, expiracao, uso unico e sigilo aprovados.');
+};
