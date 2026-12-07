@@ -1,3 +1,7 @@
+# Código enviado ao GitHub — 07/12/2026
+
+A cliente autorizou enviar ao Git e indicou a conta Cristhyna Lucena. Git Credential Manager confirmou `cristhyna-lucena`; autenticação utilizada em memória sem imprimir/persistir tokens. Criado repositório privado `https://github.com/cristhyna-lucena/sistema-ceara`, remoto origin, branch main. Commit inicial `7c8109a` com os 294 arquivos iguais ao pacote revisado; push confirmado por SHA remoto/local. Banco, documentos, runtime, .env e chaves ignorados e não versionados. Guia recebeu o endereço de clone. Acesso do gestor ainda depende do username dele; pergunta enviada à cliente. Nenhum colaborador adicionado por suposição. GitHub armazena o código, não substitui hospedagem nem backup dos dados.
+
 # Nova bateria completa executada pelo agente — 07/12/2026
 
 Complemento final: a cliente esclareceu que já testou no celular e estava funcionando. Registrar a confirmação funcional sem exigir repetição; não presumir que todos os cenários de leitor de tela, assinatura e push foram discriminados. Acrescentados quatro testes de falha de rede (upload sem repetição automática, falha após renovação, logout offline e download interrompido). Um deles detectou mensagem genérica no retry após refresh; unificada a orientação ENVIO-01 para multipart nas duas tentativas. Todos os 41 testes móveis passaram; tipos/lint conferidos. Snapshot atualizado. Criado `RESULTADO-ACEITE-LOCAL.md` como registro preenchido de resultados técnicos e limites, mantendo roteiro formal para aceite do gestor.

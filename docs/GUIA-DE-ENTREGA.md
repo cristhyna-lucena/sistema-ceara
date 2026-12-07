@@ -2,6 +2,8 @@
 
 Referência: 7 de dezembro de 2026. Estado: **homologação local, não publicado**.
 
+Código-fonte: [repositório privado no GitHub](https://github.com/cristhyna-lucena/sistema-ceara), branch `main`. O gestor precisa de conta GitHub e acesso concedido ao repositório; possuir o link não libera a leitura de um projeto privado. Para obter o código após a autorização: `git clone https://github.com/cristhyna-lucena/sistema-ceara.git`. Seguir este guia para configurar o ambiente; o GitHub não hospeda a API nem transfere os dados da demonstração.
+
 Este material está preparado para avaliação do gestor e transferência técnica. O aceite municipal, a implantação oficial e as assinaturas dos aplicativos constituem a próxima etapa. A API mantém o bloqueio de produção; não remover esse bloqueio apenas para colocar o sistema no ar.
 
 ## Por onde começar
