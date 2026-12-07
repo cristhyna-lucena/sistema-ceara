@@ -1,3 +1,7 @@
+# Repositório tornado público por solicitação da cliente — 07/12/2026
+
+A cliente indicou o gestor `JEFERSON-ASSIS`. A API recusou convite com leitura em repositório privado pessoal; nenhum convite foi registrado. Após esclarecimento, a cliente instruiu “deixe publico”. Alterada somente a visibilidade do repositório `cristhyna-lucena/sistema-ceara` para public. API e README consultados anonimamente com HTTP 200. Gestor pode consultar/baixar sem convite; não foi concedida edição. Guia de entrega atualizado. Permanecem fora do Git banco, anexos, .env, runtime e chaves. Publicar o código no GitHub não publica a aplicação em produção.
+
 # Código enviado ao GitHub — 07/12/2026
 
 A cliente autorizou enviar ao Git e indicou a conta Cristhyna Lucena. Git Credential Manager confirmou `cristhyna-lucena`; autenticação utilizada em memória sem imprimir/persistir tokens. Criado repositório privado `https://github.com/cristhyna-lucena/sistema-ceara`, remoto origin, branch main. Commit inicial `7c8109a` com os 294 arquivos iguais ao pacote revisado; push confirmado por SHA remoto/local. Banco, documentos, runtime, .env e chaves ignorados e não versionados. Guia recebeu o endereço de clone. Acesso do gestor ainda depende do username dele; pergunta enviada à cliente. Nenhum colaborador adicionado por suposição. GitHub armazena o código, não substitui hospedagem nem backup dos dados.
