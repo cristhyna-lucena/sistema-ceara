@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { LegalContent } from './legal-content';
 import { api } from '../lib/api';
 import { Footer, Heading, Loading, Message, PublicHeader } from './ui';
 const STEPS: [string, string, string][] = [
@@ -55,6 +56,6 @@ export function LegalPage({ kind }: { kind: 'TERMS' | 'PRIVACY' }) {
  const [versions, setVersions] = useState<any[] | null>(null); const [error, setError] = useState('');
  useEffect(() => { api<any[]>('/legal/current').then(setVersions).catch(e => setError(e.message)); }, []);
  const current = versions?.find(v => v.kind === kind);
- return <><PublicHeader/><main id="conteudo" className="container legal-page"><Heading eyebrow="Transparência" title={kind === 'TERMS' ? 'Termo de adesão' : 'Política de privacidade'}/>{error ? <Message error>{error}</Message> : versions === null ? <Loading/> : current ? <article className="card legal-text"><p className="eyebrow">VERSÃO {current.version}</p><div>{current.content}</div></article> : <Message>Este documento ainda não foi publicado pela Prefeitura.</Message>}</main><Footer/></>;
+ return <><PublicHeader/><main id="conteudo" className="container legal-page"><Heading eyebrow="Transparência" title={kind === 'TERMS' ? 'Termo de adesão' : 'Política de privacidade'}/>{error ? <Message error>{error}</Message> : versions === null ? <Loading/> : current ? <article className="paper legal-public"><p className="paper-meta">Versão {current.version}, em vigor desde {new Date(current.publishedAt).toLocaleDateString('pt-BR')}</p><LegalContent content={current.content} format={current.format}/></article> : <Message>Este documento ainda não foi publicado pela Prefeitura.</Message>}</main><Footer/></>;
 }
 export function HelpPage() { return <><PublicHeader/><main id="conteudo" className="container legal-page"><Heading eyebrow="Estamos aqui para orientar" title="Como podemos ajudar?"/><div className="cards-grid"><article className="card"><h2>Como começar</h2><p>Crie sua conta, confirme o e-mail e cadastre a pessoa beneficiária. O vínculo com um responsável precisa ser conferido pela equipe.</p><Link className="text-link" href="/cadastro">Criar minha conta</Link></article><article className="card"><h2>Acompanhar um pedido</h2><p>Entre na sua conta para consultar o andamento e as orientações. Se houver pedido de complemento, leia os detalhes antes de reenviar.</p><Link className="text-link" href="/cidadao/solicitacoes">Acompanhar solicitação</Link></article><article className="card"><h2>Atendimento municipal</h2><p>Prefeitura Municipal de Ibiapina<br/>Rua Deputado Fernando Melo, S/N, Centro</p><p>Telefone: <a href="tel:+558836531777">(88) 3653-1777</a><br/>Segunda a sexta, das 8h às 14h</p></article></div></main><Footer/></>; }

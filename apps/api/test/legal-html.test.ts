@@ -20,3 +20,7 @@ test('texto legal formatado remove script, eventos, estilos e links perigosos', 
 test('versão em texto simples preserva parágrafos', () => {
  assert.equal(legalPlainText('<h2>Título</h2><p>Primeiro &amp; segundo</p><ul><li>um</li><li>dois</li></ul>'), 'Título\nPrimeiro & segundo\num\ndois');
 });
+
+test('alinhamento no formato gerado pelo editor é mantido', () => {
+ assert.match(cleanLegalHtml('<h2 style="text-align: center;">Título</h2>'), /<h2 style="text-align:center">Título<\/h2>/);
+});

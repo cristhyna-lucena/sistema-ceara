@@ -6,7 +6,11 @@ import {useResource} from '../lib/resource';
 import {useSession} from './session';
 import {Heading,Message} from './ui';
 import {LEGAL_MODELS} from '../lib/legal-models';
-type Legal={id:string;kind:'TERMS'|'PRIVACY';version:number;content:string;sha256:string;publishedAt:string};
+import {textToHtml} from '../lib/import-document';
+import {RichEditor} from './rich-editor';
+import {LegalContent} from './legal-content';
+const plainLength=(html:string)=>html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().length;
+type Legal={id:string;kind:'TERMS'|'PRIVACY';version:number;content:string;format?:string;sha256:string;publishedAt:string};
 export function LegalManagement(){
  const session=useSession(),can=(code:string)=>session.grants.some(g=>g.code===code&&g.scope==='MUNICIPAL'),[kind,setKind]=useState<'TERMS'|'PRIVACY'>('TERMS'),[page,setPage]=useState(1),current=useResource<Legal[]>('/legal/current',can('legal.view')),history=useResource<Legal[]>(`/admin/legal?kind=${kind}&page=${page}&limit=10`,can('legal.view'));
  const [editing,setEditing]=useState<{kind:Legal['kind'];baseVersion:number;content:string}|null>(null),[selected,setSelected]=useState<Legal|null>(null),[preview,setPreview]=useState(false),[confirmed,setConfirmed]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),lock=useRef(false);
@@ -15,8 +19,8 @@ export function LegalManagement(){
  const live=current.data?.find(v=>v.kind===kind);
  const reading=selected&&selected.kind===kind?selected:null;
  const step=!editing?0:!preview?1:2;
- function start(useModel=false){setEditing({kind,baseVersion:live?.version||0,content:useModel?LEGAL_MODELS[kind]:(live?.content||'')});setPreview(false);setConfirmed(false);setError('');setNotice('');setSelected(null);}
- async function publish(e:React.FormEvent){e.preventDefault();if(!editing||lock.current||!confirmed||!preview)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await api('/admin/legal',{method:'POST',body:editing});setEditing(null);setNotice(`${names[kind]} publicado. As versões anteriores e os aceites já feitos continuam guardados.`);current.reload();history.reload();}catch(f:any){setError(f.message);}finally{lock.current=false;setBusy(false);}}
+ function start(useModel=false){setEditing({kind,baseVersion:live?.version||0,content:useModel?textToHtml(LEGAL_MODELS[kind]):!live?'':live.format==='HTML'?live.content:textToHtml(live.content)});setPreview(false);setConfirmed(false);setError('');setNotice('');setSelected(null);}
+ async function publish(e:React.FormEvent){e.preventDefault();if(!editing||lock.current||!confirmed||!preview)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await api('/admin/legal',{method:'POST',body:{...editing,format:'HTML'}});setEditing(null);setNotice(`${names[kind]} publicado. As versões anteriores e os aceites já feitos continuam guardados.`);current.reload();history.reload();}catch(f:any){setError(f.message);}finally{lock.current=false;setBusy(false);}}
  const outdated=editing&&current.data&&(current.data.find(v=>v.kind===editing.kind)?.version||0)!==editing.baseVersion;
  return <div className="legal-desk">
   <Heading title="Termos e privacidade">Os dois textos que a família aceita ao criar a conta. Cada publicação vale na hora; as versões anteriores e os aceites ficam guardados.</Heading>
@@ -28,9 +32,9 @@ export function LegalManagement(){
    <section className="paper" aria-label={names[kind]}>
     {editing?<form id="legal-form" onSubmit={publish}>
      {outdated&&<Message error>Alguém publicou uma versão mais nova enquanto você escrevia. Seu texto foi mantido. <button className="link-button" type="button" disabled={busy} onClick={()=>{setEditing({...editing,baseVersion:current.data?.find(v=>v.kind===editing.kind)?.version||0});setPreview(false);setConfirmed(false);}}>Usar a versão nova como base</button></Message>}
-     {preview?<div className="paper-text">{editing.content}</div>:<textarea className="paper-editor" aria-label={`Texto do ${names[kind].toLowerCase()}`} minLength={20} maxLength={100000} required disabled={busy} value={editing.content} placeholder="Escreva ou cole aqui o texto aprovado pela Prefeitura." onChange={e=>{setEditing({...editing,content:e.target.value});setPreview(false);setConfirmed(false);}}/>}
-    </form>:reading?<><p className="paper-meta">Versão {reading.version}, publicada em {date(reading.publishedAt)}</p><div className="paper-text">{reading.content}</div></>
-    :live?<><p className="paper-meta">Em vigor: versão {live.version}, publicada em {date(live.publishedAt)}</p><div className="paper-text">{live.content}</div></>
+     {preview?<LegalContent content={editing.content} format="HTML"/>:<RichEditor label={`Texto do ${names[kind].toLowerCase()}`} disabled={busy} value={editing.content} placeholder="Escreva aqui, cole do Word ou use Importar Word ou PDF." onChange={html=>{setEditing(cur=>cur&&{...cur,content:html});setPreview(false);setConfirmed(false);}}/>}
+    </form>:reading?<><p className="paper-meta">Versão {reading.version}, publicada em {date(reading.publishedAt)}</p><LegalContent content={reading.content} format={reading.format}/></>
+    :live?<><p className="paper-meta">Em vigor: versão {live.version}, publicada em {date(live.publishedAt)}</p><LegalContent content={live.content} format={live.format}/></>
     :<div className="paper-empty"><h2>{names[kind]} ainda não foi publicado</h2><p>Enquanto ele não for publicado, as famílias não conseguem criar conta. Comece com o modelo sugerido e ajuste o que a Prefeitura precisar.</p>{can('legal.publish')&&<div className="paper-empty-actions"><button className="button" type="button" onClick={()=>start(true)}>Começar com o modelo sugerido</button><button className="button secondary" type="button" onClick={()=>start(false)}>Escrever do zero</button></div>}</div>}
    </section>
    <aside className="legal-side">
@@ -41,7 +45,7 @@ export function LegalManagement(){
       <li className={step===2?'now':''}><strong>Revisar</strong><span>Leia o texto como a família vai ver.</span></li>
       <li><strong>Publicar</strong><span>Vale na hora para novos cadastros.</span></li>
      </ol>
-     {!preview?<button className="button" type="button" disabled={busy||editing.content.trim().length<20} onClick={()=>setPreview(true)}>Revisar texto</button>:<>
+     {!preview?<button className="button" type="button" disabled={busy||plainLength(editing.content)<20} onClick={()=>setPreview(true)}>Revisar texto</button>:<>
       <label className="check"><input type="checkbox" form="legal-form" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>Li o texto inteiro e tenho autorização para publicar</label>
       <button className="button" form="legal-form" disabled={busy||!confirmed}>{busy?'Publicando…':'Publicar agora'}</button>
       <button className="button secondary" type="button" disabled={busy} onClick={()=>{setPreview(false);setConfirmed(false);}}>Voltar a editar</button></>}
