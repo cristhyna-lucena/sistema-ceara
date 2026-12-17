@@ -1,4 +1,5 @@
 'use client';
+import { FamilyHome } from './family-home';
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -13,10 +14,7 @@ import {LinkEvidence} from './link-evidence';
 function Requests({ rows }: { rows: any[] }) {
  return rows.length ? <div className="request-list">{rows.map(row => <Link key={row.id} className="request-row" href={'/cidadao/solicitacoes/' + row.id}><div><strong>{row.protocol || 'Pedido em rascunho'}</strong><small>{date(row.submittedAt || row.createdAt)}</small></div><span className={'status ' + row.status.toLowerCase()}>{statusLabels[row.status]}</span></Link>)}</div> : <Empty title="Seu primeiro pedido começa aqui.">Cadastre a pessoa beneficiária para iniciar uma solicitação.</Empty>;
 }
-function Overview() {
- const session = useSession(); const requests = useResource<any[]>('/applications', session.has('applications.list')); const people = useResource<any[]>('/beneficiaries', session.has('beneficiaries.list'));
- return <><Heading eyebrow="Seu espaço de acompanhamento" title={'Olá, ' + session.user.name.split(' ')[0] + '.'}>Organize os documentos e acompanhe cada etapa do seu pedido.</Heading><div className="welcome-card"><div><p className="eyebrow">Vamos começar?</p><h2>Uma carteirinha.<br/>Um caminho de cuidado.</h2><p>O pedido pode ser para você ou para alguém sob sua responsabilidade.</p><Link className="button" href="/cidadao/solicitacoes">Solicitar carteirinha</Link></div><div className="welcome-symbol" aria-hidden="true"><span className="welcome-infinity">∞</span></div></div><div className="section-title"><h2>Solicitações recentes</h2><Link href="/cidadao/solicitacoes">Ver todas</Link></div>{requests.error && <Message error>{requests.error}</Message>}{requests.data ? <Requests rows={requests.data.slice(0, 5)}/> : <Loading/>}<div className="support-note"><strong>Precisa cadastrar outra pessoa?</strong><p>{people.data?.length ? 'Você pode acompanhar mais de um beneficiário na mesma conta, após a conferência dos vínculos.' : 'Comece pelo cadastro da pessoa beneficiária. A equipe verificará o vínculo antes do envio.'}</p><Link href="/cidadao/beneficiarios">Meus beneficiários</Link></div></>;
-}
+function Overview() { return <FamilyHome/>; }
 function PersonForm({ person, onSaved }: { person?: any; onSaved: () => void }) {
  const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [success, setSuccess] = useState(''); const verified = person?.links?.some((l: any) => l.status === 'VERIFIED');
  async function submit(event: FormEvent<HTMLFormElement>) {

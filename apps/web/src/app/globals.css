@@ -309,3 +309,52 @@ tbody tr:hover td{background:#f8fbf9}
 .app-dialog-body>div{min-width:0}
 .app-dialog-text{overflow-wrap:anywhere}
 .rich-notice{overflow-wrap:anywhere}
+
+/* ===== Área da família ===== */
+.family-home{display:grid;gap:26px;max-width:1120px}
+.family-grid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:24px;align-items:start}
+.family-main{display:grid;gap:20px}
+.family-side{display:grid;gap:16px}
+.tracker{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.tracker-alert{border-color:#efc9a0}
+.tracker-head{display:flex;align-items:center;gap:14px;padding:22px 24px;flex-wrap:wrap}
+.tracker-head>div{flex:1;min-width:200px}
+.tracker-head h2{margin:0;font-size:1.25rem;color:var(--green-dark)}
+.tracker-head p{margin:2px 0 0;color:var(--muted);font-size:.95rem}
+.tracker-avatar{width:48px;height:48px;border-radius:50%;background:#e6f2ea;color:#0e6b3e;display:grid;place-items:center;font-weight:800;flex:none}
+.tracker-state{border-radius:999px;padding:7px 14px;font-weight:700;font-size:.9rem;background:#e6f2ea;color:#0e6b3e}
+.tracker-state.alert{background:#fff1e0;color:#8a4b00}
+.tracker-state.ok{background:#0e6b3e;color:#fff}
+.timeline{list-style:none;margin:0;padding:8px 24px 22px;display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+.timeline li{position:relative;display:grid;justify-items:center;text-align:center;gap:8px;padding:0 6px;color:var(--muted)}
+.timeline li::before{content:"";position:absolute;top:17px;left:calc(-50% + 18px);right:calc(50% + 18px);height:3px;background:#e1e8e3;border-radius:3px}
+.timeline li:first-child::before{display:none}
+.timeline li.done::before,.timeline li.now::before{background:#0e6b3e}
+.timeline-dot{width:36px;height:36px;border-radius:50%;border:2px solid #cfdad3;background:#fff;display:grid;place-items:center;font-weight:800;position:relative;z-index:1}
+.timeline li.done .timeline-dot{background:#0e6b3e;border-color:#0e6b3e;color:#fff}
+.timeline li.now .timeline-dot{border-color:#0e6b3e;color:#0e6b3e;box-shadow:0 0 0 5px #e1f0e6}
+.timeline li.now.alert .timeline-dot{border-color:#d98a1e;color:#8a4b00;box-shadow:0 0 0 5px #fdecd2}
+.timeline-label{display:grid;gap:2px;font-weight:600;font-size:.95rem;color:var(--ink)}
+.timeline li:not(.done):not(.now) .timeline-label{color:var(--muted);font-weight:500}
+.timeline-label small{font-weight:500;color:var(--muted);font-size:.85rem}
+.timeline li.now .timeline-label small{color:#0e6b3e;font-weight:700}
+.timeline li.now.alert .timeline-label small{color:#8a4b00}
+.tracker-foot{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:18px 24px;background:#f7faf8;border-top:1px solid var(--line)}
+.tracker-alert .tracker-foot{background:#fff8ee}
+.tracker-foot p{margin:0;flex:1;min-width:240px;line-height:1.55}
+.family-more{margin:0;color:var(--muted)}
+.family-start{background:#fff;border:1px solid var(--line);border-radius:16px;padding:28px;display:grid;gap:20px}
+.family-start h2{margin:0 0 6px;color:var(--green-dark)}
+.family-start p{margin:0;color:var(--muted)}
+.family-start .button{justify-self:start}
+.start-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;counter-reset:st}
+.start-steps li{counter-increment:st;display:grid;gap:4px;padding:16px;border-radius:12px;background:#f4f8f5}
+.start-steps li::before{content:counter(st);width:30px;height:30px;border-radius:50%;background:#0e6b3e;color:#fff;display:grid;place-items:center;font-weight:800;margin-bottom:6px}
+.start-steps span{color:var(--muted);font-size:.93rem}
+.notes{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.notes li{display:grid;gap:2px;padding-left:12px;border-left:3px solid #e1e8e3}
+.notes li.unread{border-left-color:#e8a317}
+.notes small{color:var(--muted)}
+@media (max-width:980px){.family-grid{grid-template-columns:1fr}}
+@media (max-width:640px){.timeline{grid-template-columns:1fr;justify-items:start;gap:14px}.timeline li{grid-template-columns:36px 1fr;justify-items:start;text-align:left;align-items:center}.timeline li::before{display:none}}
+.timeline li{align-content:start}
