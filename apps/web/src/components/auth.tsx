@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '../lib/api';
 import { Footer, Heading, Loading, Message, PublicHeader } from './ui';
+import { PasswordInput } from './password-input';
 type Mode = 'login' | 'cadastro' | 'recuperar-senha' | 'confirmar-email' | 'redefinir-senha' | 'aceitar-convite' | 'aceitar-convite-familia';
 export function AuthPage({ mode }: { mode: Mode }) {
  const router = useRouter(); const [legal, setLegal] = useState<any[] | null>(null); const [error, setError] = useState(''); const [success, setSuccess] = useState(''); const [busy, setBusy] = useState(false); const [secret, setSecret] = useState('');
@@ -44,7 +45,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
  {(mode === 'cadastro' || mode === 'aceitar-convite-familia') && legal === null ? <Loading/> : blocked ? <Message>O cadastro está em preparação. A Prefeitura precisa publicar o termo de adesão e a política de privacidade antes de receber novos pedidos.</Message> : !success && <form onSubmit={submit} className="form-stack">
  {mode === 'cadastro' && <label>Nome completo<input name="name" autoComplete="name" required minLength={2} maxLength={160}/></label>}
  {['login', 'cadastro', 'recuperar-senha'].includes(mode) && <label>E-mail<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>}
- {['login', 'cadastro', 'redefinir-senha', 'aceitar-convite', 'aceitar-convite-familia'].includes(mode) && <label>Senha<input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'login' ? 1 : 12} maxLength={128}/>{mode !== 'login' && <span className="help">Use pelo menos 12 caracteres.</span>}</label>}
+ {['login', 'cadastro', 'redefinir-senha', 'aceitar-convite', 'aceitar-convite-familia'].includes(mode) && <label>Senha<PasswordInput name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'login' ? 1 : 12} maxLength={128}/>{mode !== 'login' && <span className="help">Use pelo menos 12 caracteres.</span>}</label>}
  {(mode === 'cadastro' || mode === 'aceitar-convite-familia') && <div className="legal-checks">{legal?.map(v => <label key={v.id} className="check"><input type="checkbox" required/><span>{v.kind === 'TERMS' ? 'Li e aceito o ' : 'Tomei ciência da '}<Link target="_blank" href={v.kind === 'TERMS' ? '/termos' : '/privacidade'}>{v.kind === 'TERMS' ? 'termo de adesão' : 'política de privacidade'}</Link>.</span></label>)}</div>}
  {['confirmar-email', 'redefinir-senha', 'aceitar-convite', 'aceitar-convite-familia'].includes(mode) && !secret ? <Message error>Este endereço não contém um link válido. Solicite novas instruções de acesso.</Message> : <button disabled={busy} className="button" type="submit">{busy ? 'Aguarde…' : ({ login: 'Entrar na minha conta', cadastro: 'Criar conta', 'recuperar-senha': 'Enviar instruções', 'confirmar-email': 'Confirmar meu e-mail', 'redefinir-senha': 'Salvar nova senha', 'aceitar-convite': 'Ativar meu acesso', 'aceitar-convite-familia': 'Ativar minha conta' }[mode])}<span aria-hidden="true">→</span></button>}
  </form>}

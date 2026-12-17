@@ -48,3 +48,8 @@
 .site-footer-base{border-top:1px solid rgba(255,255,255,.18);padding:18px 0 26px;font-size:12px;color:#bcd4c5}
 @media(max-width:1050px){.landing-hero-grid,.about-grid,.needs-grid{grid-template-columns:1fr;gap:44px}.steps-grid{grid-template-columns:repeat(2,1fr)}.site-footer-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){.gov-bar-inner>span{display:none}.gov-bar-inner{justify-content:flex-end}.brand-logo{height:42px}.brand-divider{display:none}.brand>span:last-child{display:none}.landing-hero-grid{padding:44px 0 56px}.steps-grid{grid-template-columns:1fr}.landing-section{padding:52px 0}.site-footer-grid{grid-template-columns:1fr;gap:28px}.hero-actions .button{width:100%}.card-preview{transform:none}}
+.password-field{position:relative;display:block}
+.password-field input{width:100%;padding-right:52px}
+.password-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:40px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--muted)}
+.password-toggle:hover{color:var(--green);background:var(--light)}
+.password-toggle:focus-visible{outline:2px solid var(--green);outline-offset:1px}
