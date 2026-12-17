@@ -2,11 +2,13 @@ import { Body, ConflictException,Controller, Get, Post,Query, Req, Unprocessable
 import { ArrayUnique, IsArray, IsIn,IsInt,IsOptional, IsString, IsUUID,Max, MaxLength,Min, MinLength } from 'class-validator';
 import { Database } from './database';
 import { AuthRequest, hash, InternalOnly, Privileged, Public, Require } from './security';
+import { cleanLegalHtml, legalPlainText } from './legal-html';
 import { audit, checkedActor, currentLegal,PageQuery, requireScope } from './business-common';
 class AcceptanceDto { @IsArray() @ArrayUnique() @IsUUID('4', { each: true }) legalVersionIds!: string[]; }
 class PublishDto {
   @IsIn(['TERMS', 'PRIVACY']) kind!: 'TERMS' | 'PRIVACY';
-  @IsString() @MinLength(20) @MaxLength(100000) content!: string;
+  @IsString() @MinLength(20) @MaxLength(300000) content!: string;
+  @IsOptional() @IsIn(['TEXT', 'HTML']) format?: 'TEXT' | 'HTML';
   @IsOptional() @IsInt() @Min(0) @Max(2147483646) baseVersion?:number;
 }
 class LegalPage extends PageQuery { @IsOptional() @IsIn(['TERMS','PRIVACY']) kind?:'TERMS'|'PRIVACY'; }
@@ -33,9 +35,13 @@ export class LegalController {
       const actor = await checkedActor(tx, req.actor!); requireScope(actor, 'legal.publish', 'MUNICIPAL');
       const previous = await tx.legalVersion.findFirst({ where: { kind: dto.kind }, orderBy: { version: 'desc' } });
       if(dto.baseVersion!==undefined&&dto.baseVersion!==(previous?.version||0))throw new ConflictException('Uma nova versão foi publicada. Recarregue e revise o texto antes de publicar.');
-      if(dto.content.trim().length<20)throw new UnprocessableEntityException('Informe o texto aprovado completo.');
-      if(previous?.sha256===hash(dto.content))throw new ConflictException('Este conteúdo já é a versão mais recente.');
-      const version = await tx.legalVersion.create({ data: { kind: dto.kind, version: (previous?.version || 0) + 1, content: dto.content, sha256: hash(dto.content), publishedAt: new Date() } });
+      const format = dto.format || 'TEXT';
+      const content = format === 'HTML' ? cleanLegalHtml(dto.content) : dto.content;
+      const plain = format === 'HTML' ? legalPlainText(content) : content;
+      if(plain.trim().length<20)throw new UnprocessableEntityException('Informe o texto aprovado completo.');
+      if(plain.length>100000)throw new UnprocessableEntityException('O texto passou do limite de 100 mil caracteres.');
+      if(previous?.sha256===hash(content))throw new ConflictException('Este conteúdo já é a versão mais recente.');
+      const version = await tx.legalVersion.create({ data: { kind: dto.kind, version: (previous?.version || 0) + 1, content, format, sha256: hash(content), publishedAt: new Date() } });
       await audit(tx, actor, 'legal.publish', 'LegalVersion', version.id, req.requestId); return version;
     });
   }

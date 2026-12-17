@@ -479,6 +479,7 @@ model LegalVersion {
   kind        LegalKind
   version     Int
   content     String
+  format      String            @default("TEXT")
   sha256      String
   publishedAt DateTime          @map("published_at") @db.Timestamptz(3)
   acceptances LegalAcceptance[]
