@@ -104,7 +104,7 @@ export class AssistedController {
    const policy=(await tx.setting.findUnique({where:{key}}))?.value;
    if(!session||session.endedAt||session.expiresAt<=new Date()||session.actorId!==actor.id||session.parentSessionId!==actor.sessionId||claims.sid!==actor.sessionId||claims.actor_id!==actor.id||claims.sub!==session.targetId||hash(claims.jti)!==session.tokenJtiHash)throw new UnauthorizedException('Acesso assistido encerrado.');
    const target=session.target;
-   if(!actor.mfa||!permits(actor.grants,'impersonation.start','MUNICIPAL')||!supportAllowed(policy,actor.id,target.id)||!target.active||target.context!=='CITIZEN'||!target.emailVerifiedAt||(target.lockedUntil&&target.lockedUntil>new Date())||target.roles.some(r=>r.role.protected)){
+   if(!permits(actor.grants,'impersonation.start','MUNICIPAL')||!supportAllowed(policy,actor.id,target.id)||!target.active||target.context!=='CITIZEN'||!target.emailVerifiedAt||(target.lockedUntil&&target.lockedUntil>new Date())||target.roles.some(r=>r.role.protected)){
     await tx.impersonationSession.update({where:{id:session.id},data:{endedAt:new Date(),endReason:'AUTHORIZATION_CHANGED'}});return null;
    }
    const targetGrants=target.roles.filter(r=>r.role.active).flatMap(r=>r.role.permissions.map(p=>({code:p.permission.code,scope:p.scope}))).filter(g=>g.scope==='OWN');
