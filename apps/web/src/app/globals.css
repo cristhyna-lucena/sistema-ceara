@@ -131,3 +131,6 @@ tbody tr:hover td{background:#f8fbf9}
 .workspace-content .form-stack>button,.workspace-content .form-stack>.button,.workspace-content .card>.button,.workspace-content .card>button{align-self:flex-start;width:auto}
 .form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .button,label,.sidebar nav a{letter-spacing:-.005em}
+.welcome-card{background:#e9f3ec;border-color:#cfe2d6}
+.welcome-symbol{font-family:inherit;font-style:normal}
+.welcome-infinity{font-size:120px;line-height:1;font-weight:700;background:linear-gradient(90deg,#f6d43b,#f39c34,#e8435a,#2e9be0,#5cc35b);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:0;margin:0}
