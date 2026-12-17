@@ -3,7 +3,54 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { Footer, Heading, Loading, Message, PublicHeader } from './ui';
-export function Landing() { return <><PublicHeader/><main id="conteudo"><section className="hero container"><div><p className="eyebrow">IBIAPINA ACOLHE · CIPTEA DIGITAL</p><h1>Identificação que<br/>acolhe. <em>Cuidado<br/>que aproxima.</em></h1><p className="hero-text">Solicite e acompanhe a carteirinha da pessoa com TEA. Um caminho mais simples para você e sua família.</p><div className="hero-actions"><Link className="button" href="/cidadao">Solicitar carteirinha <span aria-hidden="true">→</span></Link><Link className="text-link" href="/cidadao/solicitacoes">Acompanhar meu pedido</Link></div><p className="hero-note">Para a pessoa beneficiária ou seu responsável autorizado.</p></div><div className="hero-panel"><div className="panel-kicker"><span className="live-dot"/> SUA JORNADA, EM UM SÓ LUGAR</div><div className="journey"><span>01</span><div><h2>Cadastre</h2><p>Informe os dados e organize os documentos.</p></div></div><div className="journey"><span>02</span><div><h2>Acompanhe</h2><p>Veja a análise e responda às orientações da equipe.</p></div></div><div className="journey"><span>03</span><div><h2>Receba</h2><p>Após aprovação e emissão, acesse sua carteirinha.</p></div></div><div className="panel-foot">Seus documentos têm acesso restrito.</div></div></section><section className="intro-band"><div className="container intro-inner"><p className="eyebrow">ATENDIMENTO COM RESPEITO</p><h2>Você pode fazer seu pedido<br/>pelo computador ou celular.</h2><Link className="button secondary" href="/ajuda">Preciso de orientação ↗</Link></div></section></main><Footer/></>; }
+const STEPS: [string, string, string][] = [
+ ['01', 'Crie sua conta', 'Cadastre-se com seu e-mail e confirme o acesso. Leva poucos minutos.'],
+ ['02', 'Faça a solicitação', 'Informe os dados da pessoa com TEA, envie a foto e os documentos pedidos.'],
+ ['03', 'Acompanhe a análise', 'A equipe da Prefeitura confere tudo. Se faltar algo, você é avisado e corrige pelo sistema.'],
+ ['04', 'Receba a carteira', 'Com o pedido aprovado e a carteira emitida, ela fica disponível no portal e no aplicativo.'],
+];
+const BENEFITS: [string, string][] = [
+ ['Prioridade no atendimento', 'Ajuda a garantir atendimento prioritário em serviços públicos e privados, em especial saúde, educação e assistência social.'],
+ ['Identificação rápida', 'Dispensa explicar o diagnóstico a cada atendimento: a carteira identifica a pessoa com TEA.'],
+ ['Autenticidade verificável', 'Cada carteira tem um QR Code que permite conferir se ela é válida, sem expor dados de saúde.'],
+];
+function CardPreview() {
+ return <figure className="card-preview" aria-label="Ilustração de uma carteira CIPTEA digital">
+  <div className="card-preview-top"><span className="card-preview-symbol" aria-hidden="true">∞</span><span><strong>CIPTEA</strong><small>Prefeitura Municipal de Ibiapina · CE</small></span></div>
+  <div className="card-preview-body"><span className="card-preview-photo" aria-hidden="true"/><span className="card-preview-lines" aria-hidden="true"><i/><i/><i/><i/></span><span className="card-preview-qr" aria-hidden="true"/></div>
+  <figcaption>Carteira de Identificação da Pessoa com Transtorno do Espectro Autista · ilustração</figcaption>
+ </figure>;
+}
+export function Landing() { return <><PublicHeader/><main id="conteudo" className="landing">
+ <section className="landing-hero"><div className="container landing-hero-grid">
+  <div><p className="eyebrow">IBIAPINA ACOLHE · CIPTEA DIGITAL</p>
+   <h1>Identificação que acolhe. <em>Cuidado que aproxima.</em></h1>
+   <p className="hero-text">Solicite e acompanhe pela internet a Carteira de Identificação da Pessoa com Transtorno do Espectro Autista (CIPTEA), sem custo, pelo computador ou pelo celular.</p>
+   <div className="hero-actions"><Link className="button" href="/cidadao">Solicitar carteira <span aria-hidden="true">→</span></Link><Link className="button secondary" href="/cidadao/solicitacoes">Acompanhar meu pedido</Link></div>
+   <p className="hero-note">Para a própria pessoa com TEA ou seu responsável legal.</p>
+  </div>
+  <CardPreview/>
+ </div></section>
+ <section className="landing-section" aria-labelledby="como-funciona"><div className="container">
+  <p className="eyebrow">PASSO A PASSO</p><h2 id="como-funciona">Como funciona</h2>
+  <ol className="steps-grid">{STEPS.map(([n, title, text]) => <li key={n}><span className="step-number">{n}</span><h3>{title}</h3><p>{text}</p></li>)}</ol>
+ </div></section>
+ <section className="landing-section landing-section-alt" aria-labelledby="o-que-e"><div className="container about-grid">
+  <div><p className="eyebrow">DIREITO GARANTIDO POR LEI</p><h2 id="o-que-e">O que é a CIPTEA?</h2>
+   <p>A CIPTEA foi criada pela Lei federal nº 13.977/2020 (Lei Romeo Mion) para garantir atenção integral, pronto atendimento e prioridade à pessoa com Transtorno do Espectro Autista. Em Ibiapina, a solicitação é feita por este portal, de forma gratuita.</p></div>
+  <ul className="benefits">{BENEFITS.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}</ul>
+ </div></section>
+ <section className="landing-section" aria-labelledby="o-que-precisa"><div className="container needs-grid">
+  <div><p className="eyebrow">ANTES DE COMEÇAR</p><h2 id="o-que-precisa">O que você vai precisar</h2><p className="muted">A lista completa de documentos aparece no próprio cadastro, conforme as regras da Prefeitura.</p></div>
+  <ul className="needs">
+   <li><strong>Um e-mail</strong> para criar a conta e receber os avisos.</li>
+   <li><strong>Dados da pessoa com TEA</strong> e, se for o caso, do responsável.</li>
+   <li><strong>Uma foto recente</strong> da pessoa com TEA, de frente.</li>
+   <li><strong>Os documentos pedidos</strong>, em foto ou PDF legível.</li>
+  </ul>
+ </div></section>
+ <section className="intro-band"><div className="container intro-inner"><p className="eyebrow">ATENDIMENTO COM RESPEITO</p><h2>Ficou com dúvida? A equipe da Prefeitura ajuda você.</h2><Link className="button secondary" href="/ajuda">Preciso de orientação ↗</Link></div></section>
+</main><Footer/></>; }
 export function LegalPage({ kind }: { kind: 'TERMS' | 'PRIVACY' }) {
  const [versions, setVersions] = useState<any[] | null>(null); const [error, setError] = useState('');
  useEffect(() => { api<any[]>('/legal/current').then(setVersions).catch(e => setError(e.message)); }, []);

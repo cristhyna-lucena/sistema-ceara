@@ -5,3 +5,46 @@
 @media(max-width:760px){.container{width:calc(100% - 36px)}.header-inner{min-height:85px;gap:10px}.header-inner nav{gap:10px}.header-inner nav>a:not(.button){display:none}.header-inner .button{padding:10px 12px;font-size:11px;min-height:42px;gap:7px}.brand strong{font-size:16px}.brand small{font-size:9px}.brand-mark{width:35px;height:40px;font-size:32px}.brand{gap:9px}.hero{grid-template-columns:1fr;padding:45px 0;gap:40px}.hero h1{font-size:50px}.hero-text{font-size:15px}.hero-panel{padding:28px 25px 0}.hero-actions{align-items:start;gap:20px}.hero .hero-actions{flex-direction:column}.intro-inner{display:flex;align-items:start;flex-direction:column;gap:17px;padding:28px 0}.intro-inner h2{font-size:23px}.footer{flex-direction:column;gap:16px;padding:25px 0}.footer nav{gap:18px;flex-wrap:wrap}.auth-layout{display:block;padding:25px 0 50px}.auth-aside{display:none}.auth-card{padding:27px 23px}.auth-card h1{font-size:28px}.cards-grid{grid-template-columns:1fr}.card{padding:23px 20px}.workspace{display:block}.sidebar{position:static;width:100%;height:auto;padding:18px;border-right:0;border-bottom:1px solid var(--line)}.sidebar>.eyebrow{display:none}.sidebar nav{flex-direction:row;overflow:auto;gap:8px;margin-top:18px}.sidebar nav>a{flex-shrink:0;white-space:nowrap;font-size:11px;padding:9px 10px}.sidebar nav>a span{display:none}.sidebar-bottom{flex-direction:row;padding:12px 0 0;gap:22px;font-size:10px}.sidebar-bottom button{font-size:10px;margin-left:auto}.sidebar-bottom>a{display:none}.workspace-header{padding:14px 20px;min-height:60px;font-size:11px}.workspace-content{padding:28px 18px 50px}.workspace-content h1{font-size:28px}.welcome-card{padding:25px}.welcome-card h2{font-size:28px}.welcome-symbol{display:none}.section-title h2{font-size:19px}.request-row{padding:18px 16px;gap:9px;flex-wrap:wrap}.request-row .status{max-width:100%;white-space:normal}.request-row>div{min-width:130px}.request-row>span:last-child{display:none}.new-request form{flex-direction:column;align-items:stretch;gap:12px}.form-grid{grid-template-columns:1fr}.full{grid-column:auto}.inline-form{flex-direction:column;align-items:stretch}.permission-row{grid-template-columns:1fr}.details-list{grid-template-columns:1fr 1.6fr;gap:12px}.stats-grid{gap:12px}.stat{padding:18px}.stat strong{font-size:30px}.notification{flex-direction:column}.workspace-footer{padding:16px 18px}}
 .card .table-scroll{max-height:480px}.card .table-scroll th{position:sticky;top:0;z-index:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+/* Identidade da Prefeitura de Ibiapina (página inicial e páginas públicas) */
+:root{--pref-green:#007a45;--pref-green-bright:#009354}
+.gov-bar{background:var(--pref-green);color:#fff;font-size:13px;position:relative}
+.gov-bar:after{content:"";position:absolute;left:0;right:0;bottom:-5px;height:5px;background:linear-gradient(90deg,#e8435a,#f39c34,#f6d43b,#5cc35b,#2e9be0,#7b5bd6);z-index:1}
+.gov-bar-inner{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:38px}
+.gov-bar a{color:#fff;font-weight:700;text-decoration:none}.gov-bar a:hover{text-decoration:underline}
+.brand-logo{height:56px;width:auto;display:block}
+.brand-divider{width:1px;align-self:stretch;margin:6px 4px;background:var(--line)}
+.brand strong{letter-spacing:.02em}
+.sidebar .brand{flex-direction:column;align-items:flex-start;gap:6px}.sidebar .brand-divider{display:none}.sidebar .brand-logo{height:46px}
+.landing-hero{background:radial-gradient(circle at 85% 30%,#dff1e6 0,transparent 55%),var(--paper)}
+.landing-hero-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:70px;align-items:center;padding:76px 0 84px}
+.landing-hero h1{font-size:clamp(2.5rem,4.6vw,4.2rem);line-height:1.08;letter-spacing:-.045em;margin:14px 0 22px}
+.landing-hero h1 em{display:block;font-family:Georgia,serif;font-weight:400;color:var(--green)}
+.card-preview{margin:0;background:#fff;border-radius:20px;padding:24px;box-shadow:0 24px 60px rgba(11,73,52,.18),0 2px 6px rgba(11,73,52,.08);border:1px solid var(--line);transform:rotate(-2deg);max-width:440px;justify-self:center;width:100%}
+.card-preview-top{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:12px;background:linear-gradient(120deg,var(--green-dark),var(--pref-green-bright));color:#fff}
+.card-preview-top strong{display:block;font-size:22px;letter-spacing:.12em}.card-preview-top small{font-size:11px;color:#fff;display:block}
+.card-preview-symbol{font-size:38px;line-height:1;background:linear-gradient(90deg,#f6d43b,#f39c34,#e8435a,#2e9be0);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
+.card-preview-body{display:grid;grid-template-columns:88px 1fr 70px;gap:16px;align-items:center;padding:20px 4px 10px}
+.card-preview-photo{height:108px;border-radius:10px;background:linear-gradient(180deg,#dfe9e2 0 45%,#c9d8cd 45%);position:relative;overflow:hidden}
+.card-preview-photo:before{content:"";position:absolute;width:42px;height:42px;border-radius:50%;background:#b5c8ba;left:23px;top:16px}
+.card-preview-lines{display:grid;gap:10px}.card-preview-lines i{display:block;height:9px;border-radius:5px;background:#e3eae5}.card-preview-lines i:first-child{width:90%;background:#c8d6cc}.card-preview-lines i:nth-child(3){width:70%}.card-preview-lines i:last-child{width:55%}
+.card-preview-qr{width:70px;height:70px;border-radius:6px;background:repeating-conic-gradient(var(--ink) 0 25%,#fff 0 50%) 0 0/14px 14px;border:5px solid #fff;outline:1px solid var(--line)}
+.card-preview figcaption{font-size:11px;color:var(--muted);text-align:center;padding-top:6px}
+.landing-section{padding:76px 0}.landing-section-alt{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.landing-section h2{font-size:clamp(1.8rem,3vw,2.4rem);letter-spacing:-.03em;line-height:1.15;margin:10px 0 18px}
+.landing-section h3{font-size:18px;margin:0 0 6px}.landing-section p{color:var(--muted)}
+.steps-grid{list-style:none;padding:0;margin:34px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.steps-grid li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px;border-top:4px solid var(--pref-green-bright)}
+.step-number{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--light);color:var(--green);font-weight:700;margin-bottom:14px}
+.about-grid,.needs-grid{display:grid;grid-template-columns:1fr 1.1fr;gap:60px;align-items:start}
+.benefits,.needs{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.benefits li{padding:20px 22px;border-radius:12px;background:var(--paper);border-left:4px solid var(--orange)}
+.needs li{padding:16px 20px 16px 52px;border:1px solid var(--line);border-radius:12px;background:#fff;position:relative}
+.needs li:before{content:"✓";position:absolute;left:18px;top:15px;width:22px;height:22px;border-radius:50%;background:var(--green);color:#fff;font-size:13px;display:grid;place-items:center}
+.site-footer{background:var(--green-dark);color:#e6f1ea;font-size:14px;margin-top:0}
+.site-footer-grid{display:grid;grid-template-columns:1.3fr 1fr .8fr;gap:48px;padding:56px 0 36px}
+.site-footer h2{font-size:15px;color:#fff;margin:0 0 12px}.site-footer p{margin:12px 0;line-height:1.6}
+.site-footer a{color:#fff}.site-footer nav{display:flex;flex-direction:column;gap:8px}
+.site-footer img{height:70px;width:auto}
+.site-footer-base{border-top:1px solid rgba(255,255,255,.18);padding:18px 0 26px;font-size:12px;color:#bcd4c5}
+@media(max-width:1050px){.landing-hero-grid,.about-grid,.needs-grid{grid-template-columns:1fr;gap:44px}.steps-grid{grid-template-columns:repeat(2,1fr)}.site-footer-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.gov-bar-inner>span{display:none}.gov-bar-inner{justify-content:flex-end}.brand-logo{height:42px}.brand-divider{display:none}.brand>span:last-child{display:none}.landing-hero-grid{padding:44px 0 56px}.steps-grid{grid-template-columns:1fr}.landing-section{padding:52px 0}.site-footer-grid{grid-template-columns:1fr;gap:28px}.hero-actions .button{width:100%}.card-preview{transform:none}}
