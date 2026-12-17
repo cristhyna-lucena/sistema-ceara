@@ -56,3 +56,78 @@
 .mfa-qr{display:flex;gap:18px;align-items:center;margin-bottom:12px}
 .mfa-qr img{background:#fff;padding:6px;border-radius:8px;border:1px solid var(--line);flex-shrink:0}
 @media(max-width:760px){.mfa-qr{flex-direction:column;align-items:flex-start}}
+
+/* ===== Identidade 2026: Prefeitura de Ibiapina ===== */
+:root{
+ --green:#0e6b3e;--green-dark:#0b3b27;--ink:#0b3b27;--muted:#52625a;--line:#d7e0da;--paper:#f6f8f6;--light:#e6f2ea;
+ --orange:#e8a317;--ipe:#e8a317;--red:#a3262e;--pref-green:#0e6b3e;--pref-green-bright:#13854f;
+ --radius-s:6px;--radius-m:10px;--shadow:0 1px 2px rgba(11,59,39,.06),0 4px 14px rgba(11,59,39,.06);
+}
+body{font-family:var(--font-base),"Segoe UI",Arial,sans-serif;font-size:16.5px;line-height:1.6;-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:-.015em;font-weight:700}
+h1{font-size:clamp(2rem,3.2vw,2.75rem)}
+:focus-visible{outline:3px solid var(--ipe);outline-offset:3px}
+.eyebrow{font-size:14px;letter-spacing:0;font-weight:500;color:var(--green);margin-bottom:8px;text-transform:none}
+.page-heading{margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.page-heading h1{margin-bottom:8px}
+
+/* Botões e campos */
+.button{gap:10px;border-radius:var(--radius-s);font-size:15px;font-weight:700;padding:12px 22px;min-height:46px}
+.button.secondary{color:var(--green);border-color:#b9cdbf;background:#fff}
+.button.secondary:hover{background:var(--light);border-color:var(--green)}
+label{font-size:14px;font-weight:700;color:var(--ink)}
+input:not([type=checkbox]):not([type=radio]),textarea,select{border:1px solid #b7c6bc;border-radius:var(--radius-s);min-height:46px;font-size:16px;margin-top:6px;transition:border-color .12s,box-shadow .12s}
+input:not([type=checkbox]):not([type=radio]):focus,textarea:focus,select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(14,107,62,.18)}
+.password-field{margin-top:6px}.password-field input:not([type=checkbox]){margin-top:0}
+.message{border-radius:var(--radius-s);border-left:4px solid var(--green);background:#eef6f0;border-color:#cfe1d5;border-left-color:var(--green)}
+.message.error{border-left-color:var(--red)}
+
+/* Cartões, tabelas e estados */
+.card{border-radius:var(--radius-m);box-shadow:var(--shadow);border-color:#e1e8e3}
+.card>h2{font-size:20px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;font-weight:700;color:var(--muted);text-align:left;background:#f1f5f2;padding:12px 16px;border-bottom:1px solid var(--line)}
+td{padding:14px 16px;border-bottom:1px solid #e8eee9;vertical-align:middle}
+tbody tr:hover td{background:#f8fbf9}
+.status{font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 11px}
+.empty{border-radius:var(--radius-m);border-color:#c5d6cb}
+.user-chip{background:var(--light);border:0;font-weight:700;color:var(--green);font-size:13px;padding:6px 14px}
+
+/* Área logada: barra lateral institucional */
+.sidebar{background:var(--green-dark);border-right:0;color:#dbe9e0;padding:26px 16px}
+.sidebar .brand{color:#fff}
+.sidebar .brand-logo{filter:brightness(0) invert(1);height:44px}
+.sidebar .brand small{color:#a9c6b4}
+.sidebar>.eyebrow{color:#9fc0ac;font-size:13px;margin:34px 12px 10px}
+.sidebar nav>a{color:#dbe9e0;font-size:15px;font-weight:500;padding:11px 14px;border-radius:var(--radius-s);border-left:3px solid transparent}
+.sidebar nav>a:hover{background:rgba(255,255,255,.08);color:#fff}
+.sidebar nav>a.active{background:rgba(255,255,255,.12);color:#fff;border-left-color:var(--ipe);font-weight:700}
+.sidebar-bottom{border-top:1px solid rgba(255,255,255,.14);padding-top:18px;font-size:14px}
+.sidebar-bottom a{color:#dbe9e0}
+.sidebar-bottom button{color:#ffb4a8;font-size:14px}
+.sidebar :focus-visible{outline-color:var(--ipe)}
+.workspace-header{padding:16px 40px;font-size:15px}
+.workspace-content{padding:36px 40px 64px}
+.workspace-content h1{font-size:clamp(1.75rem,2.6vw,2.25rem)}
+.workspace-footer{font-size:13px}
+
+/* Página inicial: sem frase em itálico destacada */
+.landing-hero h1 em{font-family:inherit;font-style:normal;font-weight:400;color:var(--green)}
+.card-preview{transform:rotate(-1.5deg)}
+.steps-grid li{border-top-color:var(--green);box-shadow:var(--shadow)}
+.benefits li{border-left-color:var(--ipe)}
+.auth-card{border-radius:var(--radius-m);box-shadow:var(--shadow)}
+.auth-aside h2{font-size:clamp(2rem,3.4vw,2.75rem)}
+.aside-rule{background:var(--ipe)}
+.sidebar{height:100vh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+.sidebar-area{margin:26px 14px 4px;font-size:13px;color:#9fc0ac}
+.sidebar nav{gap:0}
+.sidebar-group{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.sidebar-group:last-child{border-bottom:0}
+.sidebar-group-title{margin:4px 14px 6px;font-size:12.5px;font-weight:700;color:#e8c46a}
+.sidebar nav>.sidebar-group>a{display:block;color:#dbe9e0;font-size:15px;font-weight:500;padding:8px 14px;border-radius:var(--radius-s);border-left:3px solid transparent;text-decoration:none}
+.sidebar nav>.sidebar-group>a:hover{background:rgba(255,255,255,.08);color:#fff}
+.sidebar nav>.sidebar-group>a.active{background:rgba(255,255,255,.12);color:#fff;border-left-color:var(--ipe);font-weight:700}
+.workspace-content .form-stack>button,.workspace-content .form-stack>.button,.workspace-content .card>.button,.workspace-content .card>button{align-self:flex-start;width:auto}
+.form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.button,label,.sidebar nav a{letter-spacing:-.005em}

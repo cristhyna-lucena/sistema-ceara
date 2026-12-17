@@ -35,5 +35,5 @@ export function VerifyCard() {
     return () => { active = false; };
   }, []);
   const messages: Record<string, string> = { VALID: 'Carteira válida', EXPIRED: 'Carteira expirada', REVOKED: 'Carteira revogada', REPLACED: 'Carteira substituída', NOT_FOUND: 'Carteira não encontrada' };
-  return <><PublicHeader/><main id="conteudo" className="container legal-page"><Heading eyebrow="CONSULTA DE AUTENTICIDADE" title="Verificação de carteira"/>{error ? <Message error>{error}</Message> : !result ? <Loading/> : <section className="card"><h2>{messages[result.status] || 'Verificação indisponível'}</h2>{result.number && <p>Número: {result.number}</p>}<p>Esta consulta não apresenta CPF, laudos ou informações clínicas.</p></section>}</main><Footer/></>;
+  return <><PublicHeader/><main id="conteudo" className="container legal-page"><Heading eyebrow="Consulta de autenticidade" title="Verificação de carteira"/>{error ? <Message error>{error}</Message> : !result ? <Loading/> : <section className="card"><h2>{messages[result.status] || 'Verificação indisponível'}</h2>{result.number && <p>Número: {result.number}</p>}<p>Esta consulta não apresenta CPF, laudos ou informações clínicas.</p></section>}</main><Footer/></>;
 }

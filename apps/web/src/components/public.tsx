@@ -15,7 +15,7 @@ const BENEFITS: [string, string][] = [
  ['Autenticidade verificável', 'Cada carteira tem um QR Code que permite conferir se ela é válida, sem expor dados de saúde.'],
 ];
 function CardPreview() {
- return <figure className="card-preview" aria-label="Ilustração de uma carteira CIPTEA digital">
+ return <figure className="card-preview" aria-label="Ilustração de uma carteira CIPTEA Digital">
   <div className="card-preview-top"><span className="card-preview-symbol" aria-hidden="true">∞</span><span><strong>CIPTEA</strong><small>Prefeitura Municipal de Ibiapina · CE</small></span></div>
   <div className="card-preview-body"><span className="card-preview-photo" aria-hidden="true"/><span className="card-preview-lines" aria-hidden="true"><i/><i/><i/><i/></span><span className="card-preview-qr" aria-hidden="true"/></div>
   <figcaption>Carteira de Identificação da Pessoa com Transtorno do Espectro Autista · ilustração</figcaption>
@@ -23,25 +23,25 @@ function CardPreview() {
 }
 export function Landing() { return <><PublicHeader/><main id="conteudo" className="landing">
  <section className="landing-hero"><div className="container landing-hero-grid">
-  <div><p className="eyebrow">IBIAPINA ACOLHE · CIPTEA DIGITAL</p>
+  <div>
    <h1>Identificação que acolhe. <em>Cuidado que aproxima.</em></h1>
    <p className="hero-text">Solicite e acompanhe pela internet a Carteira de Identificação da Pessoa com Transtorno do Espectro Autista (CIPTEA), sem custo, pelo computador ou pelo celular.</p>
-   <div className="hero-actions"><Link className="button" href="/cidadao">Solicitar carteira <span aria-hidden="true">→</span></Link><Link className="button secondary" href="/cidadao/solicitacoes">Acompanhar meu pedido</Link></div>
+   <div className="hero-actions"><Link className="button" href="/cidadao">Solicitar carteira</Link><Link className="button secondary" href="/cidadao/solicitacoes">Acompanhar meu pedido</Link></div>
    <p className="hero-note">Para a própria pessoa com TEA ou seu responsável legal.</p>
   </div>
   <CardPreview/>
  </div></section>
  <section className="landing-section" aria-labelledby="como-funciona"><div className="container">
-  <p className="eyebrow">PASSO A PASSO</p><h2 id="como-funciona">Como funciona</h2>
+  <h2 id="como-funciona">Como funciona</h2>
   <ol className="steps-grid">{STEPS.map(([n, title, text]) => <li key={n}><span className="step-number">{n}</span><h3>{title}</h3><p>{text}</p></li>)}</ol>
  </div></section>
  <section className="landing-section landing-section-alt" aria-labelledby="o-que-e"><div className="container about-grid">
-  <div><p className="eyebrow">DIREITO GARANTIDO POR LEI</p><h2 id="o-que-e">O que é a CIPTEA?</h2>
+  <div><p className="eyebrow">Direito garantido por lei</p><h2 id="o-que-e">O que é a CIPTEA?</h2>
    <p>A CIPTEA foi criada pela Lei federal nº 13.977/2020 (Lei Romeo Mion) para garantir atenção integral, pronto atendimento e prioridade à pessoa com Transtorno do Espectro Autista. Em Ibiapina, a solicitação é feita por este portal, de forma gratuita.</p></div>
   <ul className="benefits">{BENEFITS.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}</ul>
  </div></section>
  <section className="landing-section" aria-labelledby="o-que-precisa"><div className="container needs-grid">
-  <div><p className="eyebrow">ANTES DE COMEÇAR</p><h2 id="o-que-precisa">O que você vai precisar</h2><p className="muted">A lista completa de documentos aparece no próprio cadastro, conforme as regras da Prefeitura.</p></div>
+  <div><p className="eyebrow">Antes de começar</p><h2 id="o-que-precisa">O que você vai precisar</h2><p className="muted">A lista completa de documentos aparece no próprio cadastro, conforme as regras da Prefeitura.</p></div>
   <ul className="needs">
    <li><strong>Um e-mail</strong> para criar a conta e receber os avisos.</li>
    <li><strong>Dados da pessoa com TEA</strong> e, se for o caso, do responsável.</li>
@@ -49,12 +49,12 @@ export function Landing() { return <><PublicHeader/><main id="conteudo" classNam
    <li><strong>Os documentos pedidos</strong>, em foto ou PDF legível.</li>
   </ul>
  </div></section>
- <section className="intro-band"><div className="container intro-inner"><p className="eyebrow">ATENDIMENTO COM RESPEITO</p><h2>Ficou com dúvida? A equipe da Prefeitura ajuda você.</h2><Link className="button secondary" href="/ajuda">Preciso de orientação ↗</Link></div></section>
+ <section className="intro-band"><div className="container intro-inner"><h2>Ficou com dúvida? A equipe da Prefeitura ajuda você.</h2><Link className="button secondary" href="/ajuda">Preciso de orientação</Link></div></section>
 </main><Footer/></>; }
 export function LegalPage({ kind }: { kind: 'TERMS' | 'PRIVACY' }) {
  const [versions, setVersions] = useState<any[] | null>(null); const [error, setError] = useState('');
  useEffect(() => { api<any[]>('/legal/current').then(setVersions).catch(e => setError(e.message)); }, []);
  const current = versions?.find(v => v.kind === kind);
- return <><PublicHeader/><main id="conteudo" className="container legal-page"><Heading eyebrow="TRANSPARÊNCIA" title={kind === 'TERMS' ? 'Termo de adesão' : 'Política de privacidade'}/>{error ? <Message error>{error}</Message> : versions === null ? <Loading/> : current ? <article className="card legal-text"><p className="eyebrow">VERSÃO {current.version}</p><div>{current.content}</div></article> : <Message>Este documento ainda não foi publicado pela Prefeitura.</Message>}</main><Footer/></>;
+ return <><PublicHeader/><main id="conteudo" className="container legal-page"><Heading eyebrow="Transparência" title={kind === 'TERMS' ? 'Termo de adesão' : 'Política de privacidade'}/>{error ? <Message error>{error}</Message> : versions === null ? <Loading/> : current ? <article className="card legal-text"><p className="eyebrow">VERSÃO {current.version}</p><div>{current.content}</div></article> : <Message>Este documento ainda não foi publicado pela Prefeitura.</Message>}</main><Footer/></>;
 }
-export function HelpPage() { return <><PublicHeader/><main id="conteudo" className="container legal-page"><Heading eyebrow="ESTAMOS AQUI PARA ORIENTAR" title="Como podemos ajudar?"/><div className="cards-grid"><article className="card"><h2>Como começar</h2><p>Crie sua conta, confirme o e-mail e cadastre a pessoa beneficiária. O vínculo com um responsável precisa ser conferido pela equipe.</p><Link className="text-link" href="/cadastro">Criar minha conta →</Link></article><article className="card"><h2>Acompanhar um pedido</h2><p>Entre na sua conta para consultar o andamento e as orientações. Se houver pedido de complemento, leia os detalhes antes de reenviar.</p><Link className="text-link" href="/cidadao/solicitacoes">Acompanhar solicitação →</Link></article><article className="card"><h2>Atendimento municipal</h2><p>Os contatos de e-mail e telefone serão divulgados pela Prefeitura neste portal.</p></article></div></main><Footer/></>; }
+export function HelpPage() { return <><PublicHeader/><main id="conteudo" className="container legal-page"><Heading eyebrow="Estamos aqui para orientar" title="Como podemos ajudar?"/><div className="cards-grid"><article className="card"><h2>Como começar</h2><p>Crie sua conta, confirme o e-mail e cadastre a pessoa beneficiária. O vínculo com um responsável precisa ser conferido pela equipe.</p><Link className="text-link" href="/cadastro">Criar minha conta</Link></article><article className="card"><h2>Acompanhar um pedido</h2><p>Entre na sua conta para consultar o andamento e as orientações. Se houver pedido de complemento, leia os detalhes antes de reenviar.</p><Link className="text-link" href="/cidadao/solicitacoes">Acompanhar solicitação</Link></article><article className="card"><h2>Atendimento municipal</h2><p>Os contatos de e-mail e telefone serão divulgados pela Prefeitura neste portal.</p></article></div></main><Footer/></>; }
