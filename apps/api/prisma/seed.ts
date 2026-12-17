@@ -12,7 +12,10 @@ async function seed() {
    await tx.permission.upsert({ where: { code }, create: { code, resource, action, description: code, sensitive: /sensitive|approve|revoke|export|impersonation|assign/.test(code) }, update: {} });
   }
   for (const code of ['SUPERADMIN','ADMIN','SECRETARY','APPROVER','ATTENDANT','CITIZEN']) {
-   await tx.role.upsert({ where: { code }, create: { code, name: code, protected: code === 'SUPERADMIN' }, update: {} });
+   const name = ({ SUPERADMIN: 'Administrador técnico', ADMIN: 'Administrador municipal', SECRETARY: 'Secretaria', APPROVER: 'Aprovador', ATTENDANT: 'Atendente', CITIZEN: 'Cidadão' } as Record<string, string>)[code];
+   await tx.role.upsert({ where: { code }, create: { code, name, protected: code === 'SUPERADMIN' }, update: {} });
+   // Bancos antigos guardavam o código como nome; troca só nesse caso, sem mexer em nome editado.
+   await tx.role.updateMany({ where: { code, name: code }, data: { name } });
   }
   const affected = new Set<string>();
   const technical=['impersonation.start','impersonation.end','impersonation.history','dashboard.view','dashboard.statistics','users.list','users.view','users.assign_roles','users.revoke_sessions','roles.list','roles.view','roles.create','roles.edit','roles.clone','roles.deactivate','roles.assign_permissions','permissions.list','audit.list','audit.view','sessions.list','sessions.view','sessions.revoke'];
