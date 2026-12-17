@@ -6,12 +6,13 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { TableKit } from '@tiptap/extension-table';
 import { useRef, useState } from 'react';
 import { importDocument } from '../lib/import-document';
+import { useDialog } from './dialog';
 
 type Props = { value: string; onChange: (html: string) => void; disabled?: boolean; label: string; placeholder?: string };
 
 /** Editor de texto completo, no estilo de um processador de texto, com importação de Word e PDF. */
 export function RichEditor({ value, onChange, disabled, label, placeholder }: Props) {
- const [importing, setImporting] = useState(false); const [notice, setNotice] = useState(''); const file = useRef<HTMLInputElement>(null);
+ const [importing, setImporting] = useState(false); const [notice, setNotice] = useState(''); const file = useRef<HTMLInputElement>(null); const dialog = useDialog();
  const editor = useEditor({
   immediatelyRender: false,
   editable: !disabled,
@@ -27,9 +28,9 @@ export function RichEditor({ value, onChange, disabled, label, placeholder }: Pr
  });
  async function onFile(event: React.ChangeEvent<HTMLInputElement>) {
   const chosen = event.target.files?.[0]; event.target.value = ''; if (!chosen || !editor) return;
-  if (!editor.isEmpty && !window.confirm('O texto atual será substituído pelo conteúdo do arquivo. Continuar?')) return;
+  if (!editor.isEmpty && !(await dialog.confirm({ title: 'Substituir o texto atual?', message: <>O conteúdo de <strong title={chosen.name}>{shortName(chosen.name)}</strong> vai ocupar o lugar do texto que está no editor. Esta ação pode ser desfeita com o botão Desfazer.</>, confirmLabel: 'Substituir texto', cancelLabel: 'Manter o texto atual', tone: 'warning' }))) return;
   setImporting(true); setNotice('');
-  try { const html = await importDocument(chosen); editor.commands.setContent(html, { emitUpdate: true }); setNotice(`Arquivo "${chosen.name}" importado. Confira a formatação antes de publicar.`); }
+  try { const html = await importDocument(chosen); editor.commands.setContent(html, { emitUpdate: true }); setNotice(`Arquivo "${shortName(chosen.name)}" importado. Confira a formatação antes de publicar.`); }
   catch (e: any) { setNotice(e.message || 'Não foi possível ler o arquivo.'); }
   finally { setImporting(false); }
  }
@@ -41,12 +42,16 @@ export function RichEditor({ value, onChange, disabled, label, placeholder }: Pr
  </div>;
 }
 
+/** Nomes de arquivo muito longos: mostra o começo e o fim, com reticências no meio. */
+function shortName(name: string) { return name.length <= 48 ? name : name.slice(0, 30) + '…' + name.slice(-14); }
+
 function Btn({ label, active, disabled, onClick, children }: { label: string; active?: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
  return <button type="button" className="tb-btn" aria-label={label} title={label} aria-pressed={active === undefined ? undefined : active} disabled={disabled} onMouseDown={e => e.preventDefault()} onClick={onClick}>{children}</button>;
 }
 const I = ({ d }: { d: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>;
 
 function Toolbar({ editor, disabled, onImport, importing }: { editor: Editor; disabled?: boolean; onImport: () => void; importing: boolean }) {
+ const dialog = useDialog();
  const s = useEditorState({ editor, selector: ({ editor: e }) => ({
   bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'), strike: e.isActive('strike'),
   bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), quote: e.isActive('blockquote'), link: e.isActive('link'), table: e.isActive('table'),
@@ -56,7 +61,7 @@ function Toolbar({ editor, disabled, onImport, importing }: { editor: Editor; di
  }) });
  const c = () => editor.chain().focus();
  function setBlock(v: string) { if (v === 'p') c().setParagraph().run(); else c().toggleHeading({ level: Number(v[1]) as 1 | 2 | 3 }).run(); }
- function link() { const current = editor.getAttributes('link').href || 'https://'; const url = window.prompt('Endereço do link (deixe vazio para remover):', current); if (url === null) return; if (!url.trim()) c().unsetLink().run(); else c().extendMarkRange('link').setLink({ href: url.trim() }).run(); }
+ async function link() { const { from, to } = editor.state.selection; const sel = () => editor.chain().focus().setTextSelection({ from, to }); const had = editor.isActive('link'); const current = editor.getAttributes('link').href || ''; const url = await dialog.prompt({ title: had ? 'Editar link' : 'Inserir link', message: 'O texto selecionado vai abrir este endereço em uma nova aba.', label: 'Endereço', type: 'url', defaultValue: current, placeholder: 'https://www.ibiapina.ce.gov.br', confirmLabel: had ? 'Salvar link' : 'Inserir link', secondaryLabel: had ? 'Remover link' : undefined }); if (url === null) { editor.commands.focus(); return; } const v = url.trim(); if (!v) { sel().extendMarkRange('link').unsetLink().run(); return; } const href = /^(https?:|mailto:|tel:)/i.test(v) ? v : 'https://' + v; sel().extendMarkRange('link').setLink({ href }).run(); }
  return <div className="rich-toolbar" role="toolbar" aria-label="Formatação do texto">
   <div className="tb-group"><Btn label="Desfazer" disabled={disabled || !s.undo} onClick={() => c().undo().run()}><I d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></Btn><Btn label="Refazer" disabled={disabled || !s.redo} onClick={() => c().redo().run()}><I d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></Btn></div>
   <div className="tb-group"><select aria-label="Estilo do parágrafo" className="tb-select" value={s.block} disabled={disabled} onChange={e => setBlock(e.target.value)}><option value="p">Texto normal</option><option value="h1">Título</option><option value="h2">Subtítulo</option><option value="h3">Seção</option></select></div>
