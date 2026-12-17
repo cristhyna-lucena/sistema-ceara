@@ -46,8 +46,6 @@ export class PolicyGuard implements CanActivate {
    if (!csrf || !safeEqual(hash(csrf), session.csrfHash)) throw new ForbiddenException('Token CSRF inválido.');
    if (req.get('origin') !== process.env.WEB_ORIGIN) throw new ForbiddenException('Origem inválida.');
   }
-  const privileged=this.reflector.getAllAndOverride<boolean>('privileged',[context.getHandler(),context.getClass()]);
-  if(privileged && (!session.mfaVerifiedAt || !session.stepUpAt || session.stepUpAt.getTime()<Date.now()-5*60_000)) throw new ForbiddenException('Segundo fator e reautenticação recente obrigatórios.');
   const superadmin=this.reflector.getAllAndOverride<boolean>('superadmin',[context.getHandler(),context.getClass()]);
   if(superadmin && !session.user.roles.some(r=>r.role.active&&r.role.protected&&r.role.code==='SUPERADMIN'))throw new ForbiddenException('Perfil SuperAdmin protegido obrigatório.');
   if (!(policy.codes || []).every(code => permits(grants, code))) throw new ForbiddenException('Permissão insuficiente.');

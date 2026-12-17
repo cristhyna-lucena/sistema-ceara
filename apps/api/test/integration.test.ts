@@ -32,9 +32,9 @@ test('integração HTTP com PostgreSQL real', {skip:process.env.RUN_INTEGRATION!
   const setCookie=response.headers.get('set-cookie')!;assert.match(setCookie,/HttpOnly/i);cookie=setCookie.split(';')[0];csrf=(await response.json()).csrfToken;
   const me=await (await request('/me')).json();assert.equal(me.id,admin.id);assert.equal(me.passwordHash,undefined);
  });
- await t.test('CSRF e MFA exigidos',async()=>{
+ await t.test('CSRF exigido e acesso administrativo só com senha (sem autenticador, conforme ETP)',async()=>{
   assert.equal((await fetch(root+'/auth/logout',{method:'POST',headers:{cookie}})).status,403);
-  assert.equal((await request('/admin/roles')).status,403);
+  assert.equal((await request('/admin/roles')).status,200);
  });
  await t.test('MFA enrolamento, step-up e prevenção de replay',async()=>{
   const response=await request('/auth/mfa/enroll','POST',{password});assert.equal(response.status,201);
@@ -111,8 +111,8 @@ test('cadastro e ciclo de solicitação com regras sintéticas de homologação'
   for (const code of grants) { const permission = await db.permission.findUniqueOrThrow({ where: { code } }); await db.rolePermission.create({ data: { roleId: role.id, permissionId: permission.id, scope: 'MUNICIPAL' } }); }
   await db.userRole.create({ data: { userId: reviewerId, roleId: role.id } });
   await login('reviewer');
-  // O MFA real foi exercitado na suíte anterior. Esta fixture isola as decisões de negócio.
-  await db.authSession.updateMany({ where: { userId: reviewerId }, data: { mfaVerifiedAt: new Date(), stepUpAt: new Date() } });
+  // Conforme o ETP, o acesso é só por senha (com bloqueio após 5 tentativas): a sessão segue sem autenticador.
+  await db.authSession.updateMany({ where: { userId: reviewerId }, data: { mfaVerifiedAt: null, stepUpAt: null } });
 
   await t.test('cadastro exige versões legais vigentes e não aceita perfil enviado pelo navegador', async () => {
    assert.equal((await api('/auth/register', 'POST', { name: 'Pessoa sintética', email: email('citizen'), password, legalVersionIds: [] })).status, 422);

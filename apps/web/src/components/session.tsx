@@ -22,9 +22,8 @@ export function Protected({ children, internal = false }: { children: React.Reac
   ['/admin/configuracoes/carteiras', 'Renovação e segunda via', 'settings.view', 'Configurações'], ['/admin/configuracoes/modelos', 'Modelos das carteiras', 'card_templates.list', 'Configurações'],
   ['/admin/configuracoes/textos', 'Termos e privacidade', 'legal.view', 'Configurações'], ['/admin/configuracoes/acesso-assistido', 'Política de suporte', 'settings.view', 'Configurações'],
   ['/admin/usuarios', 'Usuários', 'users.list', 'Administração'], ['/admin/perfis', 'Perfis de acesso', 'roles.list', 'Administração'],
-  ['/superadmin/assistido', 'Acesso assistido', 'impersonation.start', 'Administração'], ['/admin/configuracoes/recuperacao', 'Recuperar autenticador', 'settings.view', 'Administração'],
+  ['/superadmin/assistido', 'Acesso assistido', 'impersonation.start', 'Administração'],
   ...(data.roles.includes('SUPERADMIN') ? [['/superadmin', 'Painel técnico', 'dashboard.view', 'Administração']] : []),
-  ['/admin/seguranca', 'Segurança da conta', '', 'Minha conta'],
  ] : [['/cidadao', 'Visão geral', '', ''], ['/cidadao/beneficiarios', 'Beneficiários', 'beneficiaries.list', ''], ['/cidadao/solicitacoes', 'Solicitações', 'applications.list', ''], ['/cidadao/carteiras', 'Carteiras', 'cards.list', ''], ['/cidadao/notificacoes', 'Notificações', 'notifications.list', ''], ['/cidadao/perfil', 'Minha conta', '', '']];
  const visible = links.filter(([, , permission]) => !permission || has(permission));
  const groups = visible.reduce<[string, string[][]][]>((acc, link) => { const last = acc[acc.length - 1]; if (last && last[0] === link[3]) last[1].push(link); else acc.push([link[3], [link]]); return acc; }, []);
